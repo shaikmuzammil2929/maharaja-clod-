@@ -25,7 +25,6 @@ import {
   Terminal,
   Ticket,
   TrendingUp,
-  Wallet,
   X,
   Zap,
 } from 'lucide-react';
@@ -43,13 +42,11 @@ export const CustomerPanel: React.FC = () => {
     orders,
     servers,
     subscriptions,
-    transactions,
     invoices,
     tickets,
     services,
     notifications,
     markNotificationsRead,
-    addWalletBalance,
     serverAction,
     renewSubscription,
     toggleAutoRenew,
@@ -71,7 +68,6 @@ export const CustomerPanel: React.FC = () => {
   const myOrders = useMemo(() => orders.filter((o) => o.customerId === currentCustomer.id), [orders, currentCustomer.id]);
   const myServers = useMemo(() => servers.filter((s) => s.customerId === currentCustomer.id), [servers, currentCustomer.id]);
   const mySubs = useMemo(() => subscriptions.filter((s) => s.customerId === currentCustomer.id), [subscriptions, currentCustomer.id]);
-  const myTxns = useMemo(() => transactions.filter((t) => t.customerId === currentCustomer.id), [transactions, currentCustomer.id]);
   const myInvoices = useMemo(() => invoices.filter((i) => i.customerId === currentCustomer.id), [invoices, currentCustomer.id]);
   const myTickets = useMemo(() => tickets.filter((t) => t.customerId === currentCustomer.id), [tickets, currentCustomer.id]);
   const myNotifs = useMemo(
@@ -87,7 +83,6 @@ export const CustomerPanel: React.FC = () => {
     { label: 'My Servers', path: '/customer/servers', icon: Server },
     { label: 'Subscriptions', path: '/customer/subscriptions', icon: CalendarClock },
     { label: 'Billing & Invoices', path: '/customer/billing', icon: FileText },
-    { label: 'Wallet & Transactions', path: '/customer/wallet', icon: Wallet },
     { label: 'Support Tickets', path: '/customer/tickets', icon: Headphones },
     { label: 'Account Settings', path: '/customer/settings', icon: Settings },
   ];
@@ -146,9 +141,6 @@ export const CustomerPanel: React.FC = () => {
               <span>Logout</span>
             </button>
           </nav>
-        </div>
-        <div className="p-4 border-t border-purple-500/20 text-xs text-gray-400">
-          Wallet: <span className="font-bold text-amber-300">₹{currentCustomer.walletBalance}</span>
         </div>
       </aside>
 
@@ -213,7 +205,6 @@ export const CustomerPanel: React.FC = () => {
               element={
                 <CustomerOverview
                   name={currentCustomer.name}
-                  walletBalance={currentCustomer.walletBalance}
                   orders={myOrders}
                   servers={myServers}
                   subs={mySubs}
@@ -230,16 +221,6 @@ export const CustomerPanel: React.FC = () => {
               element={<CustomerSubscriptionsView subs={mySubs} onRenew={renewSubscription} onToggle={toggleAutoRenew} />}
             />
             <Route path="/billing" element={<CustomerBillingView invoices={myInvoices} onPay={payInvoice} />} />
-            <Route
-              path="/wallet"
-              element={
-                <CustomerWalletView
-                  balance={currentCustomer.walletBalance}
-                  txns={myTxns}
-                  onAddMoney={addWalletBalance}
-                />
-              }
-            />
             <Route
               path="/tickets"
               element={
@@ -271,13 +252,12 @@ export const CustomerPanel: React.FC = () => {
 
 const CustomerOverview: React.FC<{
   name: string;
-  walletBalance: number;
   orders: ReturnType<typeof useApp>['orders'];
   servers: ReturnType<typeof useApp>['servers'];
   subs: ReturnType<typeof useApp>['subscriptions'];
   tickets: ReturnType<typeof useApp>['tickets'];
   services: ReturnType<typeof useApp>['services'];
-}> = ({ name, walletBalance, orders, servers, subs, tickets, services }) => {
+}> = ({ name, orders, servers, subs, tickets, services }) => {
   const activeServices = servers.filter((s) => s.status === 'Active').length;
   const activeSubs = subs.filter((s) => s.status === 'Active').length;
   const openTickets = tickets.filter((t) => t.status !== 'Closed' && t.status !== 'Resolved').length;
@@ -307,7 +287,6 @@ const CustomerOverview: React.FC<{
           { label: 'Total Orders', value: orders.length, icon: ShoppingCart, color: 'text-purple-300' },
           { label: 'Active Services', value: activeServices, icon: Server, color: 'text-emerald-300' },
           { label: 'Active Subscriptions', value: activeSubs, icon: CalendarClock, color: 'text-amber-300' },
-          { label: 'Wallet Balance', value: `₹${walletBalance}`, icon: Wallet, color: 'text-amber-400' },
           { label: 'Pending Orders', value: orders.filter((o) => o.status === 'Processing' || o.status === 'Provisioning').length, icon: Zap, color: 'text-sky-300' },
           { label: 'Expired Subscriptions', value: subs.filter((s) => s.status === 'Expired').length, icon: RotateCcw, color: 'text-rose-300' },
           { label: 'Upcoming Renewals', value: activeSubs, icon: RefreshCw, color: 'text-purple-300' },
@@ -330,7 +309,7 @@ const CustomerOverview: React.FC<{
         <h3 className="text-sm font-bold text-amber-300 flex items-center gap-2">
           <Zap className="h-4 w-4" /> Quick Actions
         </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <Link to="/services" className="btn-gold rounded-xl p-3.5 text-center text-xs font-bold flex flex-col items-center gap-2">
             <ShoppingCart className="h-5 w-5" /> Order New Service
           </Link>
@@ -340,14 +319,11 @@ const CustomerOverview: React.FC<{
           <Link to="/customer/subscriptions" className="card-royal rounded-xl p-3.5 text-center text-xs font-semibold flex flex-col items-center gap-2">
             <CalendarClock className="h-5 w-5 text-amber-400" /> View Subscriptions
           </Link>
-          <Link to="/customer/subscriptions" className="card-royal rounded-xl p-3.5 text-center text-xs font-semibold flex flex-col items-center gap-2">
-            <RefreshCw className="h-5 w-5 text-amber-400" /> Renew Subscription
+          <Link to="/customer/billing" className="card-royal rounded-xl p-3.5 text-center text-xs font-semibold flex flex-col items-center gap-2">
+            <FileText className="h-5 w-5 text-amber-400" /> Billing &amp; Invoices
           </Link>
           <Link to="/customer/tickets" className="card-royal rounded-xl p-3.5 text-center text-xs font-semibold flex flex-col items-center gap-2">
             <Headphones className="h-5 w-5 text-amber-400" /> Create Ticket
-          </Link>
-          <Link to="/customer/wallet" className="card-royal rounded-xl p-3.5 text-center text-xs font-semibold flex flex-col items-center gap-2">
-            <PlusCircle className="h-5 w-5 text-amber-400" /> Add Wallet Balance
           </Link>
         </div>
       </div>
@@ -812,100 +788,6 @@ const CustomerBillingView: React.FC<{
         </table>
       </div>
       {selected && <InvoiceModal invoice={selected} onClose={() => setSelected(null)} />}
-    </div>
-  );
-};
-
-const CustomerWalletView: React.FC<{
-  balance: number;
-  txns: ReturnType<typeof useApp>['transactions'];
-  onAddMoney: (amount: number, method: string) => void;
-}> = ({ balance, txns, onAddMoney }) => {
-  const [amount, setAmount] = useState(1000);
-  const [method, setMethod] = useState('Razorpay UPI');
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="neon-frame card-royal-static rounded-2xl p-6 flex flex-col justify-between">
-          <div>
-            <p className="text-xs uppercase text-gray-400">Available Wallet Balance</p>
-            <div className="text-4xl font-extrabold text-royal-gold mt-2">₹{balance}</div>
-            <p className="text-xs text-gray-300 mt-2">Use wallet balance for instant VPS orders and auto-renewals.</p>
-          </div>
-        </div>
-
-        <div className="card-royal-static rounded-2xl p-6 space-y-4">
-          <h3 className="font-bold text-white flex items-center gap-2">
-            <CreditCard className="h-4 w-4 text-amber-400" /> Add Money via Razorpay
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {[500, 1000, 2000, 5000].map((v) => (
-              <button
-                key={v}
-                onClick={() => setAmount(v)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                  amount === v ? 'border-amber-400 bg-amber-400/20 text-amber-300' : 'border-purple-500/40 text-gray-300'
-                }`}
-              >
-                ₹{v}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <input
-              type="number"
-              min={100}
-              value={amount}
-              onChange={(e) => setAmount(Number(e.target.value))}
-              className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-sm text-white"
-            />
-            <select
-              value={method}
-              onChange={(e) => setMethod(e.target.value)}
-              className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-sm text-white"
-            >
-              <option>Razorpay UPI</option>
-              <option>Credit / Debit Card</option>
-              <option>Net Banking</option>
-            </select>
-          </div>
-          <button onClick={() => onAddMoney(amount, method)} className="btn-gold w-full rounded-xl py-2.5 text-sm">
-            Add ₹{amount} to Wallet
-          </button>
-        </div>
-      </div>
-
-      <div className="card-royal-static rounded-2xl p-5 space-y-3">
-        <h3 className="font-bold text-white">Wallet Transaction History</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="border-b border-purple-500/30 text-amber-300">
-              <tr>
-                <th className="py-2 pr-4">Txn ID</th>
-                <th className="py-2 pr-4">Type</th>
-                <th className="py-2 pr-4">Description</th>
-                <th className="py-2 pr-4">Amount</th>
-                <th className="py-2 pr-4">Date</th>
-                <th className="py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-purple-500/20">
-              {txns.map((t) => (
-                <tr key={t.id}>
-                  <td className="py-2.5 pr-4 font-semibold text-amber-300">{t.id}</td>
-                  <td className="py-2.5 pr-4">{t.type}</td>
-                  <td className="py-2.5 pr-4 text-gray-300">{t.description}</td>
-                  <td className={`py-2.5 pr-4 font-bold ${t.type === 'Credit' || t.type === 'Refund' ? 'text-emerald-300' : 'text-rose-300'}`}>
-                    {t.type === 'Debit' ? '-' : '+'}₹{t.amount}
-                  </td>
-                  <td className="py-2.5 pr-4 text-gray-400">{t.createdAt}</td>
-                  <td className="py-2.5"><StatusBadge status={t.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 };

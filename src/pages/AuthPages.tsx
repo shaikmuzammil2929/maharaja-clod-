@@ -109,16 +109,11 @@ export const CustomerLoginPage: React.FC = () => {
             <span className="font-bold text-blue-600">G</span> Continue with Google
           </button>
 
-          <div className="text-center text-xs text-gray-300 space-y-2">
+          <div className="text-center text-xs text-gray-300">
             <p>
               New to MAHARAJA Cloud?{' '}
               <Link to="/register" className="font-semibold text-amber-400 underline">
                 Create an Account
-              </Link>
-            </p>
-            <p>
-              <Link to="/admin/login" className="text-purple-300 hover:text-amber-300">
-                Staff / Super Admin Login →
               </Link>
             </p>
           </div>
@@ -163,7 +158,7 @@ export const CustomerRegisterPage: React.FC = () => {
             <h1 className="text-2xl font-extrabold text-white">
               Create <span className="text-royal-gold">Account</span>
             </h1>
-            <p className="text-xs text-gray-300 mt-1">Join MAHARAJA Cloud &amp; get ₹500 welcome wallet bonus!</p>
+            <p className="text-xs text-gray-300 mt-1">Join MAHARAJA Cloud for instant VPS &amp; Cloud hosting!</p>
           </div>
 
           {error && <div className="rounded-xl border border-rose-500/50 bg-rose-500/15 p-3 text-xs text-rose-200">{error}</div>}

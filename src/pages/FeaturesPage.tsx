@@ -18,6 +18,7 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react';
+import { Reveal } from '../components/ScrollReveal';
 
 const FEATURES = [
   { icon: Zap, title: 'High Performance', desc: 'Powerful SSD/NVMe servers with enterprise-grade hardware for blazing speed.' },
@@ -67,16 +68,18 @@ export const FeaturesPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="card-royal rounded-2xl p-5 flex gap-4 items-start">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-purple-400/40 bg-purple-950/70">
-                <f.icon className="h-6 w-6 text-amber-400" />
+          {FEATURES.map((f, idx) => (
+            <Reveal key={f.title} delayMs={idx * 45}>
+              <div className="card-royal rounded-2xl p-5 flex gap-4 items-start h-full">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-purple-400/40 bg-purple-950/70">
+                  <f.icon className="h-6 w-6 text-amber-400" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white mb-1">{f.title}</h3>
+                  <p className="text-xs text-gray-300 leading-relaxed">{f.desc}</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-bold text-white mb-1">{f.title}</h3>
-                <p className="text-xs text-gray-300 leading-relaxed">{f.desc}</p>
-              </div>
-            </div>
+            </Reveal>
           ))}
         </div>
 

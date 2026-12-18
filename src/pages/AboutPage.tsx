@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Crown, Eye, Gem, Headphones, Rocket, Server, ShieldCheck, Users, Zap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { Reveal } from '../components/ScrollReveal';
 
 export const AboutPage: React.FC = () => {
   const { cms } = useApp();
@@ -22,7 +23,8 @@ export const AboutPage: React.FC = () => {
         </div>
 
         {/* Intro Split */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 items-center">
+        <Reveal>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 items-center">
           <div className="space-y-5">
             <h2 className="text-2xl sm:text-3xl font-bold text-white">
               A New Generation <span className="text-royal-gold">Cloud Hosting Brand</span>
@@ -60,7 +62,8 @@ export const AboutPage: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
+          </div>
+        </Reveal>
 
         {/* Vision, Mission, Core Values */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">

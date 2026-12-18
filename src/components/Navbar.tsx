@@ -138,7 +138,6 @@ export const Navbar: React.FC = () => {
             { label: 'About Us', to: '/about' },
             { label: 'Features', to: '/features' },
             { label: 'Contact Us', to: '/contact' },
-            { label: 'Admin Portal', to: '/admin/login' },
           ].map((item) => (
             <Link
               key={item.to}

@@ -13,12 +13,14 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ServiceIcon } from '../components/ServiceIcon';
+import { Reveal, RoyalPromoPopup } from '../components/ScrollReveal';
 
 export const HomePage: React.FC = () => {
   const { cms, services } = useApp();
 
   return (
     <div id="top" className="min-h-screen">
+      <RoyalPromoPopup />
       {/* HERO SECTION: Desktop uses hero-desktop.png (image copy 10.png), Mobile uses hero-mobile.png (image copy 12.png) */}
       <section className="relative overflow-hidden border-b border-purple-500/30">
         {/* Desktop Hero BG */}
@@ -110,26 +112,29 @@ export const HomePage: React.FC = () => {
       {/* OUR HOSTING SERVICES (Animated Nebula Background from image copy 11.png) */}
       <section className="animated-section-bg py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <div className="inline-flex items-center justify-center gap-2 text-amber-400 mb-2">
-              <span className="h-px w-8 bg-amber-400/60" />
-              <Crown className="h-5 w-5" />
-              <span className="h-px w-8 bg-amber-400/60" />
+          <Reveal>
+            <div className="text-center max-w-2xl mx-auto mb-12">
+              <div className="inline-flex items-center justify-center gap-2 text-amber-400 mb-2">
+                <span className="h-px w-8 bg-amber-400/60" />
+                <Crown className="h-5 w-5 animate-float" />
+                <span className="h-px w-8 bg-amber-400/60" />
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
+                Our Hosting <span className="text-royal-gold">Services</span>
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-gray-300">
+                Choose from our powerful range of hosting solutions, built for performance, security and growth.
+              </p>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
-              Our Hosting <span className="text-royal-gold">Services</span>
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-gray-300">
-              Choose from our powerful range of hosting solutions, built for performance, security and growth.
-            </p>
-          </div>
+          </Reveal>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {services
               .filter((s) => s.active && s.published)
               .sort((a, b) => a.displayOrder - b.displayOrder)
-              .map((srv) => (
-                <div key={srv.id} className="card-royal rounded-2xl p-6 flex flex-col justify-between">
+              .map((srv, idx) => (
+                <Reveal key={srv.id} delayMs={idx * 80}>
+                  <div className="card-royal rounded-2xl p-6 flex flex-col justify-between h-full">
                   <div>
                     <div className="flex items-center gap-3.5 mb-4">
                       <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-400/40 bg-purple-950/70 shadow-inner">
@@ -158,7 +163,8 @@ export const HomePage: React.FC = () => {
                   >
                     View Plans <ArrowRight className="h-4 w-4" />
                   </Link>
-                </div>
+                  </div>
+                </Reveal>
               ))}
           </div>
         </div>
@@ -188,7 +194,8 @@ export const HomePage: React.FC = () => {
             ))}
           </div>
 
-          <div className="neon-frame card-royal-static rounded-3xl p-6 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+          <Reveal>
+            <div className="neon-frame card-royal-static rounded-3xl p-6 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 text-center md:text-left">
               <h3 className="text-2xl sm:text-3xl font-extrabold text-white">
                 Start Your Hosting Journey <span className="text-royal-gold">Today!</span>
@@ -208,7 +215,8 @@ export const HomePage: React.FC = () => {
                 Talk to Sales
               </Link>
             </div>
-          </div>
+            </div>
+          </Reveal>
         </div>
       </section>
     </div>

@@ -8,14 +8,13 @@ import {
   Code2,
   CreditCard,
   Download,
+  Edit3,
   FileText,
-  Globe,
   Headphones,
   Home,
   Layers,
   LogOut,
   Menu,
-  Plus,
   RefreshCw,
   Search,
   Server,
@@ -31,7 +30,7 @@ import { useApp } from '../../context/AppContext';
 import { BrandLogo } from '../../components/BrandLogo';
 import { StatusBadge } from '../../components/StatusBadge';
 import { InvoiceModal } from '../../components/InvoiceModal';
-import { Invoice, OrderStatus, TicketPriority, TicketStatus, UserRole } from '../../types';
+import { HostingPackage, HostingService, Invoice, OrderStatus, TicketPriority, TicketStatus, UserRole } from '../../types';
 
 export const AdminPanel: React.FC = () => {
   const { currentAdmin, logout } = useApp();
@@ -52,11 +51,10 @@ export const AdminPanel: React.FC = () => {
     { label: 'Servers & Providers', path: '/admin/servers', icon: Server },
     { label: 'API Integration', path: '/admin/api', icon: Code2 },
     { label: 'Subscriptions', path: '/admin/subscriptions', icon: CalendarClock },
-    { label: 'Payments & Wallet', path: '/admin/payments', icon: CreditCard },
+    { label: 'Payments', path: '/admin/payments', icon: CreditCard },
     { label: 'Invoices', path: '/admin/invoices', icon: FileText },
     { label: 'Support Tickets', path: '/admin/tickets', icon: Headphones },
     { label: 'Offers & Coupons', path: '/admin/coupons', icon: Tag },
-    { label: 'Website CMS', path: '/admin/cms', icon: Globe },
     { label: 'Notifications', path: '/admin/notifications', icon: Bell },
     { label: 'Reports & Analytics', path: '/admin/reports', icon: BarChart3 },
     { label: 'Staff Management', path: '/admin/staff', icon: ShieldCheck },
@@ -160,11 +158,10 @@ export const AdminPanel: React.FC = () => {
             <Route path="/servers" element={<AdminServersProvidersView />} />
             <Route path="/api" element={<AdminApiView />} />
             <Route path="/subscriptions" element={<AdminSubscriptionsView />} />
-            <Route path="/payments" element={<AdminPaymentsWalletView />} />
+            <Route path="/payments" element={<AdminPaymentsView />} />
             <Route path="/invoices" element={<AdminInvoicesView />} />
             <Route path="/tickets" element={<AdminTicketsView />} />
             <Route path="/coupons" element={<AdminCouponsView />} />
-            <Route path="/cms" element={<AdminCmsView />} />
             <Route path="/notifications" element={<AdminNotificationsView />} />
             <Route path="/reports" element={<AdminReportsView />} />
             <Route path="/staff" element={<AdminStaffView />} />
@@ -289,9 +286,9 @@ const AdminOverview: React.FC = () => {
               <Zap className="h-4 w-4 text-amber-400" /> Quick Actions
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-              <Link to="/admin/services" className="card-royal rounded-xl p-3 text-center font-semibold">Add Service / Plan</Link>
+              <Link to="/admin/services" className="card-royal rounded-xl p-3 text-center font-semibold">Edit Services / Plans</Link>
               <Link to="/admin/servers" className="card-royal rounded-xl p-3 text-center font-semibold">Manage Servers</Link>
-              <Link to="/admin/customers" className="card-royal rounded-xl p-3 text-center font-semibold">Create Customer</Link>
+              <Link to="/admin/customers" className="card-royal rounded-xl p-3 text-center font-semibold">View Customers</Link>
               <Link to="/admin/api" className="card-royal rounded-xl p-3 text-center font-semibold">Configure API</Link>
               <Link to="/admin/orders" className="card-royal rounded-xl p-3 text-center font-semibold">Provision Orders</Link>
               <Link to="/admin/reports" className="card-royal rounded-xl p-3 text-center font-semibold">View Reports</Link>
@@ -332,12 +329,10 @@ const AdminOverview: React.FC = () => {
   );
 };
 
-/* --- ADMIN CUSTOMERS --- */
+/* --- ADMIN CUSTOMERS (No Create Customer) --- */
 const AdminCustomersView: React.FC<{ search: string }> = ({ search }) => {
-  const { customers, updateCustomerProfile, registerCustomer } = useApp();
+  const { customers, updateCustomerProfile } = useApp();
   const [q, setQ] = useState(search);
-  const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', mobile: '', password: 'User@123' });
 
   const filtered = customers.filter(
     (c) =>
@@ -350,35 +345,13 @@ const AdminCustomersView: React.FC<{ search: string }> = ({ search }) => {
     <div className="card-royal-static rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-white">Customer Management ({filtered.length})</h2>
-        <div className="flex gap-2">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, email, mobile..."
-            className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-xs text-white"
-          />
-          <button onClick={() => setShowAdd(!showAdd)} className="btn-gold rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1">
-            <Plus className="h-3.5 w-3.5" /> Create Customer
-          </button>
-        </div>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search name, email, mobile..."
+          className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-xs text-white"
+        />
       </div>
-
-      {showAdd && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            registerCustomer(form);
-            setShowAdd(false);
-            setForm({ name: '', email: '', mobile: '', password: 'User@123' });
-          }}
-          className="grid grid-cols-1 sm:grid-cols-4 gap-3 rounded-xl border border-amber-400/40 bg-purple-950/40 p-4"
-        >
-          <input required placeholder="Full Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-xs" />
-          <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-xs" />
-          <input required placeholder="Mobile" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-xs" />
-          <button type="submit" className="btn-gold rounded-lg text-xs py-2">Save Customer</button>
-        </form>
-      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs sm:text-sm">
@@ -386,7 +359,6 @@ const AdminCustomersView: React.FC<{ search: string }> = ({ search }) => {
             <tr>
               <th className="py-3 pr-4">Customer</th>
               <th className="py-3 pr-4">Mobile</th>
-              <th className="py-3 pr-4">Wallet</th>
               <th className="py-3 pr-4">Joined</th>
               <th className="py-3 pr-4">Status</th>
               <th className="py-3">Action</th>
@@ -400,7 +372,6 @@ const AdminCustomersView: React.FC<{ search: string }> = ({ search }) => {
                   <div className="text-xs text-gray-400">{c.email}</div>
                 </td>
                 <td className="py-3 pr-4">{c.mobile}</td>
-                <td className="py-3 pr-4 font-bold text-amber-300">₹{c.walletBalance}</td>
                 <td className="py-3 pr-4 text-gray-400">{c.joinedAt}</td>
                 <td className="py-3 pr-4"><StatusBadge status={c.status} /></td>
                 <td className="py-3">
@@ -541,10 +512,12 @@ const AdminOrdersView: React.FC<{ search: string }> = ({ search }) => {
   );
 };
 
-/* --- ADMIN SERVICES & PACKAGES --- */
+/* --- ADMIN SERVICES & PACKAGES (With Full Edit Option) --- */
 const AdminServicesPlansView: React.FC = () => {
   const { services, packages, providers, upsertPackage, upsertService } = useApp();
   const [showAddPkg, setShowAddPkg] = useState(false);
+  const [editingService, setEditingService] = useState<HostingService | null>(null);
+  const [editingPkg, setEditingPkg] = useState<HostingPackage | null>(null);
   const [pkgForm, setPkgForm] = useState({
     name: '',
     serviceId: services[0]?.id || 'srv-linux',
@@ -565,17 +538,25 @@ const AdminServicesPlansView: React.FC = () => {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
           {services.map((s) => (
-            <div key={s.id} className="rounded-xl border border-purple-500/30 bg-purple-950/35 p-4 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-white text-sm">{s.name}</div>
+            <div key={s.id} className="rounded-xl border border-purple-500/30 bg-purple-950/35 p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-white text-sm truncate">{s.name}</div>
                 <div className="text-amber-300">From ₹{s.startingPrice}/mo</div>
               </div>
-              <button
-                onClick={() => upsertService({ ...s, active: !s.active })}
-                className={`rounded-lg px-2.5 py-1 font-semibold ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}
-              >
-                {s.active ? 'Active' : 'Inactive'}
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => setEditingService(s)}
+                  className="rounded-lg border border-amber-400/40 px-2.5 py-1 font-semibold text-amber-300 hover:bg-amber-400/15 inline-flex items-center gap-1"
+                >
+                  <Edit3 className="h-3 w-3" /> Edit
+                </button>
+                <button
+                  onClick={() => upsertService({ ...s, active: !s.active })}
+                  className={`rounded-lg px-2.5 py-1 font-semibold ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}
+                >
+                  {s.active ? 'Active' : 'Inactive'}
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -649,7 +630,8 @@ const AdminServicesPlansView: React.FC = () => {
                 <th className="py-2 pr-3">Specs</th>
                 <th className="py-2 pr-3">Sell Price</th>
                 <th className="py-2 pr-3">Cost</th>
-                <th className="py-2">Provisioning</th>
+                <th className="py-2 pr-3">Provisioning</th>
+                <th className="py-2">Edit</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-purple-500/20">
@@ -662,13 +644,124 @@ const AdminServicesPlansView: React.FC = () => {
                   <td className="py-2.5 pr-3 text-gray-300">{p.cpuCores}C / {p.ramGb}G / {p.storageGb}G</td>
                   <td className="py-2.5 pr-3 font-bold text-amber-300">₹{p.monthlyPrice}/mo</td>
                   <td className="py-2.5 pr-3 text-gray-300">₹{p.providerCost}</td>
-                  <td className="py-2.5"><StatusBadge status={p.provisioningMethod} /></td>
+                  <td className="py-2.5 pr-3"><StatusBadge status={p.provisioningMethod} /></td>
+                  <td className="py-2.5">
+                    <button
+                      onClick={() => setEditingPkg(p)}
+                      className="rounded-lg border border-amber-400/50 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-400/15 inline-flex items-center gap-1"
+                    >
+                      <Edit3 className="h-3 w-3" /> Edit
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Edit Service Modal */}
+      {editingService && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              upsertService(editingService);
+              setEditingService(null);
+            }}
+            className="animate-pop-in card-royal-static w-full max-w-md rounded-2xl p-6 space-y-3 text-xs"
+          >
+            <h3 className="text-lg font-bold text-white">Edit Hosting Service</h3>
+            <label className="block text-gray-300">Service Name</label>
+            <input
+              required
+              value={editingService.name}
+              onChange={(e) => setEditingService({ ...editingService, name: e.target.value })}
+              className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white"
+            />
+            <label className="block text-gray-300">Starting Price (₹/mo)</label>
+            <input
+              required
+              type="number"
+              value={editingService.startingPrice}
+              onChange={(e) => setEditingService({ ...editingService, startingPrice: Number(e.target.value) })}
+              className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white"
+            />
+            <label className="block text-gray-300">Short Description</label>
+            <textarea
+              rows={3}
+              value={editingService.shortDesc}
+              onChange={(e) => setEditingService({ ...editingService, shortDesc: e.target.value })}
+              className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingService(null)} className="rounded-xl border border-purple-500/40 px-4 py-2">Cancel</button>
+              <button type="submit" className="btn-gold rounded-xl px-4 py-2">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Package Modal */}
+      {editingPkg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              upsertPackage(editingPkg);
+              setEditingPkg(null);
+            }}
+            className="animate-pop-in card-royal-static w-full max-w-lg rounded-2xl p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto"
+          >
+            <h3 className="text-lg font-bold text-white">Edit Hosting Plan: {editingPkg.name}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-gray-300 mb-1">Plan Name</label>
+                <input required value={editingPkg.name} onChange={(e) => setEditingPkg({ ...editingPkg, name: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">Provisioning Method</label>
+                <select value={editingPkg.provisioningMethod} onChange={(e) => setEditingPkg({ ...editingPkg, provisioningMethod: e.target.value as 'Automatic' | 'Manual' })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white">
+                  <option value="Automatic">Automatic</option>
+                  <option value="Manual">Manual</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">vCPU Cores</label>
+                <input type="number" value={editingPkg.cpuCores} onChange={(e) => setEditingPkg({ ...editingPkg, cpuCores: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">RAM (GB)</label>
+                <input type="number" value={editingPkg.ramGb} onChange={(e) => setEditingPkg({ ...editingPkg, ramGb: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">Storage (GB)</label>
+                <input type="number" value={editingPkg.storageGb} onChange={(e) => setEditingPkg({ ...editingPkg, storageGb: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">Provider Cost (₹)</label>
+                <input type="number" value={editingPkg.providerCost} onChange={(e) => setEditingPkg({ ...editingPkg, providerCost: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">Monthly Price (₹)</label>
+                <input type="number" value={editingPkg.monthlyPrice} onChange={(e) => setEditingPkg({ ...editingPkg, monthlyPrice: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">Yearly Price (₹)</label>
+                <input type="number" value={editingPkg.yearlyPrice} onChange={(e) => setEditingPkg({ ...editingPkg, yearlyPrice: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">Description</label>
+              <textarea rows={2} value={editingPkg.description} onChange={(e) => setEditingPkg({ ...editingPkg, description: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingPkg(null)} className="rounded-xl border border-purple-500/40 px-4 py-2">Cancel</button>
+              <button type="submit" className="btn-gold rounded-xl px-4 py-2">Save Plan</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
@@ -761,37 +854,35 @@ const AdminApiView: React.FC = () => {
   );
 };
 
-/* --- ADMIN SUBSCRIPTIONS --- */
+/* --- ADMIN SUBSCRIPTIONS (Shows Subscribers, No Action/Extend button) --- */
 const AdminSubscriptionsView: React.FC = () => {
-  const { subscriptions, renewSubscription } = useApp();
+  const { subscriptions } = useApp();
   return (
     <div className="card-royal-static rounded-2xl p-5 space-y-4">
-      <h2 className="text-xl font-bold text-white">Subscription &amp; Renewal Management</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold text-white">Subscribers &amp; Subscription Plans ({subscriptions.length})</h2>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs sm:text-sm">
           <thead className="border-b border-purple-500/30 text-amber-300">
             <tr>
-              <th className="py-2 pr-3">Customer</th>
+              <th className="py-2 pr-3">Subscriber</th>
               <th className="py-2 pr-3">Service / Plan</th>
+              <th className="py-2 pr-3">Activated</th>
               <th className="py-2 pr-3">Expiry</th>
               <th className="py-2 pr-3">Renewal</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Action</th>
+              <th className="py-2">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-purple-500/20">
             {subscriptions.map((s) => (
               <tr key={s.id}>
-                <td className="py-2.5 pr-3 font-semibold">{s.customerName}</td>
+                <td className="py-2.5 pr-3 font-semibold text-white">{s.customerName}</td>
                 <td className="py-2.5 pr-3">{s.serviceName} ({s.packageName})</td>
+                <td className="py-2.5 pr-3 text-gray-400">{s.activationDate}</td>
                 <td className="py-2.5 pr-3">{s.expiryDate}</td>
                 <td className="py-2.5 pr-3 font-bold text-amber-300">₹{s.renewalAmount}</td>
-                <td className="py-2.5 pr-3"><StatusBadge status={s.status} /></td>
-                <td className="py-2.5">
-                  <button onClick={() => renewSubscription(s.id)} className="btn-gold rounded-lg px-2.5 py-1 text-xs">
-                    Extend 30d
-                  </button>
-                </td>
+                <td className="py-2.5"><StatusBadge status={s.status} /></td>
               </tr>
             ))}
           </tbody>
@@ -801,65 +892,37 @@ const AdminSubscriptionsView: React.FC = () => {
   );
 };
 
-/* --- ADMIN PAYMENTS & WALLET --- */
-const AdminPaymentsWalletView: React.FC = () => {
-  const { customers, transactions, adjustCustomerWallet } = useApp();
-  const [custId, setCustId] = useState(customers[0]?.id || '');
-  const [amount, setAmount] = useState(500);
-  const [type, setType] = useState<'Credit' | 'Debit'>('Credit');
-  const [reason, setReason] = useState('');
-
+/* --- ADMIN PAYMENTS (No Wallet Options) --- */
+const AdminPaymentsView: React.FC = () => {
+  const { orders } = useApp();
   return (
-    <div className="space-y-6">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          adjustCustomerWallet(custId, amount, type, reason);
-          setReason('');
-        }}
-        className="card-royal-static rounded-2xl p-5 space-y-3"
-      >
-        <h2 className="text-lg font-bold text-white">Manual Wallet Adjustment (Mandatory Reason)</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-          <select value={custId} onChange={(e) => setCustId(e.target.value)} className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2">
-            {customers.map((c) => <option key={c.id} value={c.id}>{c.name} (₹{c.walletBalance})</option>)}
-          </select>
-          <select value={type} onChange={(e) => setType(e.target.value as 'Credit' | 'Debit')} className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2">
-            <option value="Credit">Credit (+)</option>
-            <option value="Debit">Debit (-)</option>
-          </select>
-          <input type="number" min={1} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2" />
-          <input required placeholder="Mandatory Reason..." value={reason} onChange={(e) => setReason(e.target.value)} className="rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2" />
-        </div>
-        <button type="submit" className="btn-gold rounded-xl px-5 py-2 text-xs">Apply Wallet Adjustment</button>
-      </form>
-
-      <div className="card-royal-static rounded-2xl p-5 space-y-3">
-        <h3 className="font-bold text-white">All Wallet &amp; Razorpay Transactions</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-purple-500/30 text-amber-300">
-              <tr>
-                <th className="py-2 pr-3">Txn ID</th>
-                <th className="py-2 pr-3">Customer</th>
-                <th className="py-2 pr-3">Description</th>
-                <th className="py-2 pr-3">Amount</th>
-                <th className="py-2">Status</th>
+    <div className="card-royal-static rounded-2xl p-5 space-y-4">
+      <h2 className="text-xl font-bold text-white">Razorpay &amp; Order Payments</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs sm:text-sm">
+          <thead className="border-b border-purple-500/30 text-amber-300">
+            <tr>
+              <th className="py-2 pr-3">Order ID</th>
+              <th className="py-2 pr-3">Customer</th>
+              <th className="py-2 pr-3">Service</th>
+              <th className="py-2 pr-3">Gateway</th>
+              <th className="py-2 pr-3">Amount</th>
+              <th className="py-2">Payment Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-purple-500/20">
+            {orders.map((o) => (
+              <tr key={o.id}>
+                <td className="py-2.5 pr-3 font-bold text-amber-300">#{o.id}</td>
+                <td className="py-2.5 pr-3">{o.customerName}</td>
+                <td className="py-2.5 pr-3 text-gray-300">{o.serviceName} ({o.packageName})</td>
+                <td className="py-2.5 pr-3">{o.paymentMethod}</td>
+                <td className="py-2.5 pr-3 font-bold">₹{o.totalAmount}</td>
+                <td className="py-2.5"><StatusBadge status={o.paymentStatus} /></td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-purple-500/20">
-              {transactions.map((t) => (
-                <tr key={t.id}>
-                  <td className="py-2 pr-3 font-bold text-amber-300">{t.id}</td>
-                  <td className="py-2 pr-3">{t.customerName}</td>
-                  <td className="py-2 pr-3 text-gray-300">{t.description}</td>
-                  <td className="py-2 pr-3 font-bold">{t.type === 'Debit' ? '-' : '+'}₹{t.amount}</td>
-                  <td className="py-2"><StatusBadge status={t.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -1056,35 +1119,6 @@ const AdminCouponsView: React.FC = () => {
         ))}
       </div>
     </div>
-  );
-};
-
-/* --- ADMIN CMS --- */
-const AdminCmsView: React.FC = () => {
-  const { cms, updateCms } = useApp();
-  const [form, setForm] = useState(cms);
-  const [saved, setSaved] = useState(false);
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        updateCms(form);
-        setSaved(true);
-      }}
-      className="card-royal-static rounded-2xl p-6 space-y-4 max-w-3xl"
-    >
-      <h2 className="text-xl font-bold text-white">Public Website CMS</h2>
-      {saved && <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-3 text-xs text-emerald-200">Website content updated live!</div>}
-      <div className="space-y-3 text-xs">
-        <label className="block text-gray-300">Announcement Banner</label>
-        <input value={form.announcementBanner} onChange={(e) => setForm({ ...form, announcementBanner: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
-        <label className="block text-gray-300">Hero Subtitle</label>
-        <textarea rows={2} value={form.heroSubtitle} onChange={(e) => setForm({ ...form, heroSubtitle: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
-        <label className="block text-gray-300">About Us Description</label>
-        <textarea rows={3} value={form.aboutDescription} onChange={(e) => setForm({ ...form, aboutDescription: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
-      </div>
-      <button type="submit" className="btn-gold rounded-xl px-6 py-2.5 text-xs">Publish CMS Changes</button>
-    </form>
   );
 };
 

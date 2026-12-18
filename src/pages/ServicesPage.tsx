@@ -12,9 +12,9 @@ import {
   Network,
   Server,
   ShieldCheck,
-  Wallet,
   X,
 } from 'lucide-react';
+import { Reveal } from '../components/ScrollReveal';
 import { useApp } from '../context/AppContext';
 import { ServiceIcon } from '../components/ServiceIcon';
 import { BillingCycle, HostingPackage } from '../types';
@@ -33,7 +33,6 @@ export const ServicesPage: React.FC = () => {
   const [orderLoc, setOrderLoc] = useState('');
   const [orderHost, setOrderHost] = useState('');
   const [coupon, setCoupon] = useState('');
-  const [payMethod, setPayMethod] = useState<'Razorpay' | 'Wallet'>('Razorpay');
   const [orderError, setOrderError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
 
@@ -81,7 +80,7 @@ export const ServicesPage: React.FC = () => {
       os: orderOs,
       location: orderLoc,
       hostname: orderHost,
-      paymentMethod: payMethod,
+      paymentMethod: 'Razorpay',
       couponCode: coupon || undefined,
     });
     if (!res.ok) {
@@ -301,7 +300,7 @@ export const ServicesPage: React.FC = () => {
       {/* 8-Step Order & Razorpay Checkout Modal */}
       {selectedPkg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="card-royal-static w-full max-w-xl rounded-2xl p-6 text-white max-h-[92vh] overflow-y-auto space-y-5">
+          <div className="animate-pop-in card-royal-static w-full max-w-xl rounded-2xl p-6 text-white max-h-[92vh] overflow-y-auto space-y-5">
             <div className="flex items-center justify-between border-b border-purple-500/30 pb-3">
               <div>
                 <h3 className="text-lg font-bold text-white">Configure &amp; Order Server</h3>
@@ -397,30 +396,9 @@ export const ServicesPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-gray-300 mb-1">Payment Method</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPayMethod('Razorpay')}
-                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold ${
-                          payMethod === 'Razorpay'
-                            ? 'border-amber-400 bg-amber-400/20 text-amber-300'
-                            : 'border-purple-500/40 text-gray-300'
-                        }`}
-                      >
-                        <CreditCard className="h-3.5 w-3.5" /> Razorpay
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPayMethod('Wallet')}
-                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold ${
-                          payMethod === 'Wallet'
-                            ? 'border-amber-400 bg-amber-400/20 text-amber-300'
-                            : 'border-purple-500/40 text-gray-300'
-                        }`}
-                      >
-                        <Wallet className="h-3.5 w-3.5" /> Wallet (₹{currentCustomer?.walletBalance || 0})
-                      </button>
+                    <label className="block text-xs text-gray-300 mb-1">Payment Gateway</label>
+                    <div className="flex items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/20 py-2 text-xs font-semibold text-amber-300">
+                      <CreditCard className="h-3.5 w-3.5" /> Razorpay (UPI / Card / NetBanking)
                     </div>
                   </div>
                 </div>

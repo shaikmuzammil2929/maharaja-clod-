@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Clock, Headphones, Mail, MapPin, MessageCircle, Send, ShieldCheck, Users, Zap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { Reveal } from '../components/ScrollReveal';
 
 export const ContactPage: React.FC = () => {
   const { cms } = useApp();
@@ -33,7 +34,8 @@ export const ContactPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Reveal>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Support Cards */}
           <div className="lg:col-span-4 space-y-4">
             <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
@@ -194,7 +196,8 @@ export const ContactPage: React.FC = () => {
               </p>
             </div>
           </div>
-        </div>
+          </div>
+        </Reveal>
 
         {/* Bottom Trust Row */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
