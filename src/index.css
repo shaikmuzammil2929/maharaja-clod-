@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --gold-primary: #f5b82e;
+    --gold-bright: #ffd15c;
+    --gold-dark: #b45309;
+    --purple-neon: #a855f7;
+    --purple-deep: #1a0b2e;
+    --obsidian: #06030b;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #06030b;
+    color: #ffffff;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #06030b;
+  }
+}
+
+.font-royal {
+  font-family: 'Cinzel', serif;
+}
+
+/* Animated Nebula Background from image copy 11.png */
+@keyframes nebulaDrift {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+    filter: brightness(0.95) saturate(1.1);
+  }
+  50% {
+    transform: scale(1.07) translate3d(-1.5%, -1.5%, 0);
+    filter: brightness(1.12) saturate(1.28);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+    filter: brightness(0.95) saturate(1.1);
+  }
+}
+
+@keyframes goldShimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+@keyframes shineSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  60%, 100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(168, 85, 247, 0.25), 0 0 36px rgba(245, 184, 46, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(168, 85, 247, 0.45), 0 0 48px rgba(245, 184, 46, 0.18);
+  }
+}
+
+.animated-section-bg {
+  position: relative;
+  overflow: hidden;
+}
+
+.animated-section-bg::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  background-image: url('/images/bg-animated.png');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.72;
+  animation: nebulaDrift 18s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.animated-section-bg > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Shining Royal Gold Text */
+.text-royal-gold {
+  background: linear-gradient(90deg, #f5b82e 0%, #fff0b3 35%, #f5b82e 60%, #ffd15c 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: goldShimmer 5s linear infinite;
+}
+
+/* Shining Gold Button */
+.btn-gold {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ffd15c 0%, #f5b82e 45%, #d97706 100%);
+  color: #0b0614;
+  font-weight: 700;
+  box-shadow: 0 4px 22px rgba(245, 184, 46, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.65);
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+
+.btn-gold::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shineSweep 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.btn-gold:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 30px rgba(245, 184, 46, 0.58), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+
+.btn-gold:active {
+  transform: translateY(0);
+}
+
+/* Neon Purple & Gold Glass Card */
+.card-royal {
+  position: relative;
+  background: linear-gradient(160deg, rgba(26, 12, 48, 0.86) 0%, rgba(10, 5, 20, 0.92) 100%);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.card-royal:hover {
+  border-color: rgba(245, 184, 46, 0.55);
+  box-shadow: 0 12px 38px rgba(147, 51, 234, 0.28), 0 0 20px rgba(245, 184, 46, 0.14);
+}
+
+.card-royal-static {
+  background: linear-gradient(160deg, rgba(26, 12, 48, 0.86) 0%, rgba(10, 5, 20, 0.92) 100%);
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+.neon-frame {
+  border: 1.5px solid rgba(192, 132, 252, 0.55);
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #080410;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #7e22ce, #f5b82e);
+  border-radius: 999px;
+}

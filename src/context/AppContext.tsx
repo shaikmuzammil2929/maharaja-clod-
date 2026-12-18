@@ -1,0 +1,899 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import {
+  BillingCycle,
+  CmsSettings,
+  Coupon,
+  CustomerUser,
+  HostingPackage,
+  HostingService,
+  Invoice,
+  NotificationItem,
+  Order,
+  OrderStatus,
+  ServerInstance,
+  ServerProvider,
+  ServerStatus,
+  StaffMember,
+  Subscription,
+  SupportTicket,
+  TicketPriority,
+  TicketStatus,
+  WalletTransaction,
+} from '../types';
+import {
+  SEED_CMS,
+  SEED_COUPONS,
+  SEED_CUSTOMERS,
+  SEED_INVOICES,
+  SEED_NOTIFICATIONS,
+  SEED_ORDERS,
+  SEED_PACKAGES,
+  SEED_PROVIDERS,
+  SEED_SERVERS,
+  SEED_SERVICES,
+  SEED_STAFF,
+  SEED_SUBSCRIPTIONS,
+  SEED_TICKETS,
+  SEED_TRANSACTIONS,
+} from '../data/seedData';
+
+interface AuthSession {
+  type: 'customer' | 'admin' | null;
+  userId: string | null;
+}
+
+interface AppState {
+  auth: AuthSession;
+  customers: CustomerUser[];
+  staff: StaffMember[];
+  services: HostingService[];
+  packages: HostingPackage[];
+  providers: ServerProvider[];
+  orders: Order[];
+  servers: ServerInstance[];
+  subscriptions: Subscription[];
+  transactions: WalletTransaction[];
+  invoices: Invoice[];
+  tickets: SupportTicket[];
+  coupons: Coupon[];
+  notifications: NotificationItem[];
+  cms: CmsSettings;
+  adminLogs: { id: string; actor: string; action: string; time: string }[];
+}
+
+const STORAGE_KEY = 'maharaja_cloud_state_v1';
+
+const getInitialState = (): AppState => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      return JSON.parse(raw) as AppState;
+    }
+  } catch {
+    // ignore corrupted storage
+  }
+  return {
+    auth: { type: null, userId: null },
+    customers: SEED_CUSTOMERS,
+    staff: SEED_STAFF,
+    services: SEED_SERVICES,
+    packages: SEED_PACKAGES,
+    providers: SEED_PROVIDERS,
+    orders: SEED_ORDERS,
+    servers: SEED_SERVERS,
+    subscriptions: SEED_SUBSCRIPTIONS,
+    transactions: SEED_TRANSACTIONS,
+    invoices: SEED_INVOICES,
+    tickets: SEED_TICKETS,
+    coupons: SEED_COUPONS,
+    notifications: SEED_NOTIFICATIONS,
+    cms: SEED_CMS,
+    adminLogs: [
+      { id: 'log-1', actor: 'Admin Maharaja', action: 'New order #ORD7568 placed by Ananya Sharma', time: '2 mins ago' },
+      { id: 'log-2', actor: 'System', action: 'New customer registered — vikram@patelcloud.co', time: '10 mins ago' },
+      { id: 'log-3', actor: 'WHMCS Auto-API', action: 'Server provisioned — Linux VPS (ORD1025)', time: '18 mins ago' },
+      { id: 'log-4', actor: 'Razorpay', action: 'Payment received — ₹825 (ORD1024)', time: '20 mins ago' },
+    ],
+  };
+};
+
+interface PlaceOrderInput {
+  packageId: string;
+  billingCycle: BillingCycle;
+  os: string;
+  location: string;
+  hostname: string;
+  paymentMethod: 'Razorpay' | 'Wallet';
+  couponCode?: string;
+}
+
+interface AppContextValue extends AppState {
+  currentCustomer: CustomerUser | null;
+  currentAdmin: StaffMember | null;
+  loginCustomer: (identifier: string, password: string) => { ok: boolean; error?: string };
+  loginWithGoogle: () => void;
+  registerCustomer: (data: { name: string; email: string; mobile: string; password: string }) => { ok: boolean; error?: string };
+  loginAdmin: (email: string, password: string) => { ok: boolean; error?: string };
+  logout: () => void;
+  placeOrder: (input: PlaceOrderInput) => { ok: boolean; orderId?: string; error?: string };
+  addWalletBalance: (amount: number, methodLabel?: string) => void;
+  adjustCustomerWallet: (customerId: string, amount: number, type: 'Credit' | 'Debit', reason: string) => void;
+  updateCustomerProfile: (customerId: string, updates: Partial<CustomerUser>) => void;
+  serverAction: (serverId: string, action: 'start' | 'stop' | 'restart' | 'reset_password' | 'reinstall' | 'suspend' | 'reactivate' | 'terminate' | 'upgrade', extra?: string) => void;
+  renewSubscription: (subId: string) => { ok: boolean; error?: string };
+  toggleAutoRenew: (subId: string) => void;
+  payInvoice: (invoiceId: string) => { ok: boolean; error?: string };
+  createTicket: (data: { relatedService: string; category: string; subject: string; description: string; priority: TicketPriority }) => void;
+  replyTicket: (ticketId: string, message: string, isInternalNote?: boolean) => void;
+  updateTicketMeta: (ticketId: string, status: TicketStatus, priority: TicketPriority, assignedTo?: string) => void;
+  provisionOrderManually: (orderId: string, details: { ipAddress: string; hostname: string; username: string; password: string; providerId: string }) => void;
+  retryAutoProvision: (orderId: string) => void;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  upsertService: (service: HostingService) => void;
+  deleteService: (serviceId: string) => void;
+  upsertPackage: (pkg: HostingPackage) => void;
+  upsertProvider: (provider: ServerProvider) => void;
+  testProviderConnection: (providerId: string) => void;
+  upsertCoupon: (coupon: Coupon) => void;
+  upsertStaff: (member: StaffMember) => void;
+  sendNotification: (customerId: string | 'all', title: string, message: string, channel: 'In-Panel' | 'Email' | 'WhatsApp') => void;
+  markNotificationsRead: () => void;
+  updateCms: (updates: Partial<CmsSettings>) => void;
+  resetDemoData: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<AppState>(getInitialState);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [state]);
+
+  const currentCustomer =
+    state.auth.type === 'customer'
+      ? state.customers.find((c) => c.id === state.auth.userId) ?? null
+      : null;
+
+  const currentAdmin =
+    state.auth.type === 'admin'
+      ? state.staff.find((s) => s.id === state.auth.userId) ?? null
+      : null;
+
+  const addLog = (actor: string, action: string, prev: AppState) => [
+    { id: `log-${Date.now()}`, actor, action, time: 'Just now' },
+    ...prev.adminLogs.slice(0, 29),
+  ];
+
+  const loginCustomer = (identifier: string, password: string) => {
+    const clean = identifier.trim().toLowerCase();
+    const found = state.customers.find(
+      (c) => c.email.toLowerCase() === clean || c.mobile.replace(/\s+/g, '') === clean.replace(/\s+/g, '')
+    );
+    if (!found) {
+      return { ok: false, error: 'Account not found. Try rajesh@example.com or create a new account.' };
+    }
+    if (found.status === 'Suspended') {
+      return { ok: false, error: 'Your account is suspended. Please contact support.' };
+    }
+    if (!password || password.length < 4) {
+      return { ok: false, error: 'Please enter a valid password (min 4 characters).' };
+    }
+    setState((prev) => ({
+      ...prev,
+      auth: { type: 'customer', userId: found.id },
+    }));
+    return { ok: true };
+  };
+
+  const loginWithGoogle = () => {
+    setState((prev) => ({
+      ...prev,
+      auth: { type: 'customer', userId: prev.customers[0].id },
+    }));
+  };
+
+  const registerCustomer = (data: { name: string; email: string; mobile: string; password: string }) => {
+    const exists = state.customers.some((c) => c.email.toLowerCase() === data.email.toLowerCase());
+    if (exists) {
+      return { ok: false, error: 'An account with this email already exists.' };
+    }
+    const newCust: CustomerUser = {
+      id: `cust-${Date.now()}`,
+      name: data.name.trim(),
+      email: data.email.trim(),
+      mobile: data.mobile.trim(),
+      walletBalance: 500, // Welcome bonus
+      status: 'Active',
+      verified: true,
+      joinedAt: new Date().toISOString().slice(0, 10),
+    };
+    setState((prev) => ({
+      ...prev,
+      customers: [newCust, ...prev.customers],
+      auth: { type: 'customer', userId: newCust.id },
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          customerId: newCust.id,
+          title: 'Welcome to MAHARAJA Cloud!',
+          message: 'Your account is verified and ₹500 welcome wallet credit has been added.',
+          channel: 'In-Panel',
+          read: false,
+          createdAt: 'Just now',
+        },
+        ...prev.notifications,
+      ],
+      adminLogs: addLog('System', `New customer registered — ${newCust.email}`, prev),
+    }));
+    return { ok: true };
+  };
+
+  const loginAdmin = (email: string, password: string) => {
+    const found = state.staff.find((s) => s.email.toLowerCase() === email.trim().toLowerCase());
+    if (!found) {
+      return { ok: false, error: 'Admin account not found. Try admin@maharajavps.in' };
+    }
+    if (!found.active) {
+      return { ok: false, error: 'Staff account is deactivated.' };
+    }
+    if (!password || password.length < 4) {
+      return { ok: false, error: 'Invalid password.' };
+    }
+    setState((prev) => ({
+      ...prev,
+      auth: { type: 'admin', userId: found.id },
+      adminLogs: addLog(found.name, 'Signed in to Admin Panel', prev),
+    }));
+    return { ok: true };
+  };
+
+  const logout = () => {
+    setState((prev) => ({ ...prev, auth: { type: null, userId: null } }));
+  };
+
+  const placeOrder = (input: PlaceOrderInput) => {
+    if (!currentCustomer) {
+      return { ok: false, error: 'Please login to place an order.' };
+    }
+    const pkg = state.packages.find((p) => p.id === input.packageId);
+    if (!pkg) return { ok: false, error: 'Selected package not found.' };
+
+    const basePrice =
+      input.billingCycle === 'monthly'
+        ? pkg.monthlyPrice
+        : input.billingCycle === 'quarterly'
+        ? pkg.quarterlyPrice
+        : input.billingCycle === 'half_yearly'
+        ? pkg.halfYearlyPrice
+        : pkg.yearlyPrice;
+
+    let discountAmount = 0;
+    if (input.couponCode) {
+      const coupon = state.coupons.find(
+        (c) => c.code.toUpperCase() === input.couponCode?.trim().toUpperCase() && c.active
+      );
+      if (coupon && basePrice >= coupon.minPurchase) {
+        discountAmount =
+          coupon.discountType === 'percentage'
+            ? Math.round((basePrice * coupon.discountValue) / 100)
+            : coupon.discountValue;
+      }
+    }
+
+    const subtotalAfterDiscount = Math.max(0, basePrice - discountAmount);
+    const gstAmount = Math.round((subtotalAfterDiscount * state.cms.gstRate) / 100);
+    const totalAmount = subtotalAfterDiscount + gstAmount;
+
+    if (input.paymentMethod === 'Wallet' && currentCustomer.walletBalance < totalAmount) {
+      return { ok: false, error: `Insufficient wallet balance (₹${currentCustomer.walletBalance} available, ₹${totalAmount} required).` };
+    }
+
+    const orderId = `ORD${Math.floor(1000 + Math.random() * 8999)}`;
+    const isAuto = pkg.provisioningMethod === 'Automatic';
+    const nowDate = new Date().toISOString().slice(0, 10);
+    const expiryDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+
+    const newOrder: Order = {
+      id: orderId,
+      customerId: currentCustomer.id,
+      customerName: currentCustomer.name,
+      customerEmail: currentCustomer.email,
+      serviceId: pkg.serviceId,
+      serviceName: pkg.serviceName,
+      packageId: pkg.id,
+      packageName: pkg.name,
+      billingCycle: input.billingCycle,
+      os: input.os,
+      location: input.location,
+      hostname: input.hostname || `srv-${orderId.toLowerCase()}.maharajavps.in`,
+      amount: basePrice,
+      discountAmount,
+      gstAmount,
+      totalAmount,
+      paymentMethod: input.paymentMethod,
+      paymentStatus: 'Paid',
+      provisioningStatus: isAuto ? 'Provisioned' : 'Pending',
+      status: isAuto ? 'Completed' : 'Processing',
+      couponCode: input.couponCode,
+      createdAt: nowDate,
+    };
+
+    const newInvoice: Invoice = {
+      id: `inv-${Date.now()}`,
+      invoiceNumber: `INV-2026-${orderId.replace('ORD', '')}`,
+      orderId,
+      customerId: currentCustomer.id,
+      customerName: currentCustomer.name,
+      customerEmail: currentCustomer.email,
+      serviceName: pkg.serviceName,
+      packageName: pkg.name,
+      subtotal: basePrice,
+      discountAmount,
+      gstAmount,
+      totalAmount,
+      status: 'Paid',
+      issuedAt: nowDate,
+      dueDate: nowDate,
+    };
+
+    const provider = state.providers.find((pr) => pr.id === pkg.providerId);
+    const serverId = `vm-${Math.floor(200 + Math.random() * 799)}`;
+    const newServer: ServerInstance | null = isAuto
+      ? {
+          id: serverId,
+          orderId,
+          customerId: currentCustomer.id,
+          customerName: currentCustomer.name,
+          providerId: pkg.providerId,
+          providerName: provider?.name || 'Provider API',
+          name: `${pkg.name} (${orderId})`,
+          hostname: newOrder.hostname,
+          ipAddress: `103.184.${Math.floor(10 + Math.random() * 80)}.${Math.floor(10 + Math.random() * 220)}`,
+          os: input.os,
+          cpu: `${pkg.cpuCores} vCPU`,
+          ram: `${pkg.ramGb} GB RAM`,
+          storage: `${pkg.storageGb} GB ${pkg.storageType}`,
+          bandwidth: pkg.bandwidth,
+          location: input.location,
+          username: input.os.toLowerCase().includes('windows') ? 'Administrator' : 'root',
+          password: `Mhrj#${Math.floor(1000 + Math.random() * 8999)}!Roy`,
+          activationDate: nowDate,
+          expiryDate,
+          status: 'Active',
+          cpuUsage: 12,
+          ramUsage: 24,
+          storageUsage: 8,
+          bandwidthUsage: 3,
+        }
+      : null;
+
+    const newSub: Subscription | null = isAuto
+      ? {
+          id: `sub-${Date.now()}`,
+          customerId: currentCustomer.id,
+          customerName: currentCustomer.name,
+          serviceName: pkg.serviceName,
+          packageName: pkg.name,
+          serverId,
+          billingCycle: input.billingCycle,
+          renewalAmount: pkg.renewalPrice,
+          activationDate: nowDate,
+          expiryDate,
+          autoRenew: true,
+          status: 'Active',
+        }
+      : null;
+
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) =>
+        c.id === currentCustomer.id && input.paymentMethod === 'Wallet'
+          ? { ...c, walletBalance: c.walletBalance - totalAmount }
+          : c
+      ),
+      orders: [newOrder, ...prev.orders],
+      invoices: [newInvoice, ...prev.invoices],
+      servers: newServer ? [newServer, ...prev.servers] : prev.servers,
+      subscriptions: newSub ? [newSub, ...prev.subscriptions] : prev.subscriptions,
+      transactions:
+        input.paymentMethod === 'Wallet'
+          ? [
+              {
+                id: `TXN-${Math.floor(1000 + Math.random() * 8999)}`,
+                customerId: currentCustomer.id,
+                customerName: currentCustomer.name,
+                type: 'Debit',
+                amount: totalAmount,
+                description: `Order #${orderId} (${pkg.name})`,
+                status: 'Success',
+                createdAt: new Date().toLocaleString(),
+              },
+              ...prev.transactions,
+            ]
+          : prev.transactions,
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          customerId: currentCustomer.id,
+          title: isAuto ? `Server Activated (#${orderId})` : `Order Received (#${orderId})`,
+          message: isAuto
+            ? `Your ${pkg.name} server is live at ${newServer?.ipAddress}!`
+            : `Payment confirmed for #${orderId}. Manual provisioning is in progress.`,
+          channel: 'In-Panel',
+          read: false,
+          createdAt: 'Just now',
+        },
+        ...prev.notifications,
+      ],
+      adminLogs: addLog(currentCustomer.name, `Placed order #${orderId} for ${pkg.name} (₹${totalAmount})`, prev),
+    }));
+
+    return { ok: true, orderId };
+  };
+
+  const addWalletBalance = (amount: number, methodLabel = 'Razorpay UPI') => {
+    if (!currentCustomer || amount <= 0) return;
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) =>
+        c.id === currentCustomer.id ? { ...c, walletBalance: c.walletBalance + amount } : c
+      ),
+      transactions: [
+        {
+          id: `TXN-${Math.floor(1000 + Math.random() * 8999)}`,
+          customerId: currentCustomer.id,
+          customerName: currentCustomer.name,
+          type: 'Credit',
+          amount,
+          description: `Wallet Recharge via ${methodLabel}`,
+          paymentGatewayId: `pay_Rzp${Math.floor(100000 + Math.random() * 899999)}`,
+          status: 'Success',
+          createdAt: new Date().toLocaleString(),
+        },
+        ...prev.transactions,
+      ],
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          customerId: currentCustomer.id,
+          title: `₹${amount} Added to Wallet`,
+          message: `Your wallet recharge via ${methodLabel} was successful.`,
+          channel: 'In-Panel',
+          read: false,
+          createdAt: 'Just now',
+        },
+        ...prev.notifications,
+      ],
+      adminLogs: addLog(currentCustomer.name, `Recharged wallet by ₹${amount} via ${methodLabel}`, prev),
+    }));
+  };
+
+  const adjustCustomerWallet = (customerId: string, amount: number, type: 'Credit' | 'Debit', reason: string) => {
+    const cust = state.customers.find((c) => c.id === customerId);
+    if (!cust || amount <= 0) return;
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) =>
+        c.id === customerId
+          ? {
+              ...c,
+              walletBalance: type === 'Credit' ? c.walletBalance + amount : Math.max(0, c.walletBalance - amount),
+            }
+          : c
+      ),
+      transactions: [
+        {
+          id: `TXN-${Math.floor(1000 + Math.random() * 8999)}`,
+          customerId,
+          customerName: cust.name,
+          type,
+          amount,
+          description: `Admin Adjustment: ${reason}`,
+          status: 'Success',
+          createdAt: new Date().toLocaleString(),
+        },
+        ...prev.transactions,
+      ],
+      adminLogs: addLog(currentAdmin?.name || 'Admin', `${type}ed ₹${amount} for ${cust.name}: ${reason}`, prev),
+    }));
+  };
+
+  const updateCustomerProfile = (customerId: string, updates: Partial<CustomerUser>) => {
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) => (c.id === customerId ? { ...c, ...updates } : c)),
+    }));
+  };
+
+  const serverAction = (
+    serverId: string,
+    action: 'start' | 'stop' | 'restart' | 'reset_password' | 'reinstall' | 'suspend' | 'reactivate' | 'terminate' | 'upgrade',
+    extra?: string
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      servers: prev.servers.map((srv) => {
+        if (srv.id !== serverId) return srv;
+        const statusMap: Record<string, ServerStatus> = {
+          start: 'Active',
+          stop: 'Stopped',
+          restart: 'Active',
+          suspend: 'Suspended',
+          reactivate: 'Active',
+          terminate: 'Terminated',
+        };
+        return {
+          ...srv,
+          status: statusMap[action] ?? srv.status,
+          password: action === 'reset_password' ? `Mhrj#${Math.floor(1000 + Math.random() * 8999)}!New` : srv.password,
+          os: action === 'reinstall' && extra ? extra : srv.os,
+          cpu: action === 'upgrade' ? '4 vCPU' : srv.cpu,
+          ram: action === 'upgrade' ? '8 GB RAM' : srv.ram,
+          cpuUsage: action === 'stop' ? 0 : action === 'start' ? 22 : srv.cpuUsage,
+        };
+      }),
+      adminLogs: addLog(currentAdmin?.name || currentCustomer?.name || 'System', `Executed ${action} on server ${serverId}`, prev),
+    }));
+  };
+
+  const renewSubscription = (subId: string) => {
+    const sub = state.subscriptions.find((s) => s.id === subId);
+    if (!sub) return { ok: false, error: 'Subscription not found.' };
+    const nextExpiry = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    setState((prev) => ({
+      ...prev,
+      subscriptions: prev.subscriptions.map((s) =>
+        s.id === subId ? { ...s, status: 'Active', expiryDate: nextExpiry } : s
+      ),
+      servers: prev.servers.map((srv) =>
+        srv.id === sub.serverId ? { ...srv, status: 'Active', expiryDate: nextExpiry } : srv
+      ),
+      adminLogs: addLog(sub.customerName, `Renewed subscription ${sub.packageName}`, prev),
+    }));
+    return { ok: true };
+  };
+
+  const toggleAutoRenew = (subId: string) => {
+    setState((prev) => ({
+      ...prev,
+      subscriptions: prev.subscriptions.map((s) =>
+        s.id === subId ? { ...s, autoRenew: !s.autoRenew } : s
+      ),
+    }));
+  };
+
+  const payInvoice = (invoiceId: string) => {
+    setState((prev) => ({
+      ...prev,
+      invoices: prev.invoices.map((inv) => (inv.id === invoiceId ? { ...inv, status: 'Paid' } : inv)),
+    }));
+    return { ok: true };
+  };
+
+  const createTicket = (data: {
+    relatedService: string;
+    category: string;
+    subject: string;
+    description: string;
+    priority: TicketPriority;
+  }) => {
+    if (!currentCustomer) return;
+    const newTkt: SupportTicket = {
+      id: `TKT-${Math.floor(410 + Math.random() * 580)}`,
+      customerId: currentCustomer.id,
+      customerName: currentCustomer.name,
+      relatedService: data.relatedService,
+      category: data.category,
+      subject: data.subject,
+      priority: data.priority,
+      status: 'Open',
+      createdAt: new Date().toLocaleString(),
+      updatedAt: 'Just now',
+      replies: [
+        {
+          id: `rep-${Date.now()}`,
+          senderName: currentCustomer.name,
+          senderRole: 'customer',
+          message: data.description,
+          createdAt: 'Just now',
+        },
+      ],
+    };
+    setState((prev) => ({
+      ...prev,
+      tickets: [newTkt, ...prev.tickets],
+      adminLogs: addLog(currentCustomer.name, `Opened support ticket ${newTkt.id}: ${data.subject}`, prev),
+    }));
+  };
+
+  const replyTicket = (ticketId: string, message: string, isInternalNote = false) => {
+    const isAdmin = state.auth.type === 'admin';
+    const senderName = isAdmin
+      ? `${currentAdmin?.name || 'Admin'} (Staff)`
+      : currentCustomer?.name || 'Customer';
+
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id === ticketId
+          ? {
+              ...t,
+              status: isInternalNote ? t.status : isAdmin ? 'Awaiting Reply' : 'In Progress',
+              updatedAt: 'Just now',
+              replies: [
+                ...t.replies,
+                {
+                  id: `rep-${Date.now()}`,
+                  senderName,
+                  senderRole: isAdmin ? 'admin' : 'customer',
+                  message,
+                  isInternalNote,
+                  createdAt: 'Just now',
+                },
+              ],
+            }
+          : t
+      ),
+    }));
+  };
+
+  const updateTicketMeta = (ticketId: string, status: TicketStatus, priority: TicketPriority, assignedTo?: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id === ticketId ? { ...t, status, priority, assignedTo: assignedTo ?? t.assignedTo, updatedAt: 'Just now' } : t
+      ),
+    }));
+  };
+
+  const provisionOrderManually = (
+    orderId: string,
+    details: { ipAddress: string; hostname: string; username: string; password: string; providerId: string }
+  ) => {
+    const order = state.orders.find((o) => o.id === orderId);
+    if (!order) return;
+    const pkg = state.packages.find((p) => p.id === order.packageId);
+    const provider = state.providers.find((pr) => pr.id === details.providerId);
+    const nowDate = new Date().toISOString().slice(0, 10);
+    const expiryDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const serverId = `vm-${Math.floor(200 + Math.random() * 799)}`;
+
+    const newServer: ServerInstance = {
+      id: serverId,
+      orderId: order.id,
+      customerId: order.customerId,
+      customerName: order.customerName,
+      providerId: details.providerId,
+      providerName: provider?.name || 'Manual Provider',
+      name: `${order.packageName} (${order.id})`,
+      hostname: details.hostname,
+      ipAddress: details.ipAddress,
+      os: order.os,
+      cpu: `${pkg?.cpuCores || 4} vCPU`,
+      ram: `${pkg?.ramGb || 8} GB RAM`,
+      storage: `${pkg?.storageGb || 120} GB ${pkg?.storageType || 'NVMe SSD'}`,
+      bandwidth: pkg?.bandwidth || '5 TB',
+      location: order.location,
+      username: details.username,
+      password: details.password,
+      activationDate: nowDate,
+      expiryDate,
+      status: 'Active',
+      cpuUsage: 8,
+      ramUsage: 15,
+      storageUsage: 5,
+      bandwidthUsage: 1,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) =>
+        o.id === orderId ? { ...o, status: 'Completed', provisioningStatus: 'Provisioned', paymentStatus: 'Paid' } : o
+      ),
+      servers: [newServer, ...prev.servers],
+      subscriptions: [
+        {
+          id: `sub-${Date.now()}`,
+          customerId: order.customerId,
+          customerName: order.customerName,
+          serviceName: order.serviceName,
+          packageName: order.packageName,
+          serverId,
+          billingCycle: order.billingCycle,
+          renewalAmount: pkg?.renewalPrice || order.amount,
+          activationDate: nowDate,
+          expiryDate,
+          autoRenew: true,
+          status: 'Active',
+        },
+        ...prev.subscriptions,
+      ],
+      adminLogs: addLog(currentAdmin?.name || 'Admin', `Manually provisioned #${orderId} (${details.ipAddress})`, prev),
+    }));
+  };
+
+  const retryAutoProvision = (orderId: string) => {
+    const order = state.orders.find((o) => o.id === orderId);
+    if (!order) return;
+    provisionOrderManually(orderId, {
+      ipAddress: `103.184.${Math.floor(20 + Math.random() * 60)}.${Math.floor(10 + Math.random() * 200)}`,
+      hostname: order.hostname,
+      username: order.os.toLowerCase().includes('windows') ? 'Administrator' : 'root',
+      password: `Auto#${Math.floor(1000 + Math.random() * 8999)}!Vps`,
+      providerId: state.providers[0].id,
+    });
+  };
+
+  const updateOrderStatus = (orderId: string, status: OrderStatus) => {
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => (o.id === orderId ? { ...o, status } : o)),
+      adminLogs: addLog(currentAdmin?.name || 'Admin', `Updated order #${orderId} to ${status}`, prev),
+    }));
+  };
+
+  const upsertService = (service: HostingService) => {
+    setState((prev) => {
+      const exists = prev.services.some((s) => s.id === service.id);
+      return {
+        ...prev,
+        services: exists ? prev.services.map((s) => (s.id === service.id ? service : s)) : [...prev.services, service],
+      };
+    });
+  };
+
+  const deleteService = (serviceId: string) => {
+    setState((prev) => ({
+      ...prev,
+      services: prev.services.filter((s) => s.id !== serviceId),
+    }));
+  };
+
+  const upsertPackage = (pkg: HostingPackage) => {
+    setState((prev) => {
+      const exists = prev.packages.some((p) => p.id === pkg.id);
+      return {
+        ...prev,
+        packages: exists ? prev.packages.map((p) => (p.id === pkg.id ? pkg : p)) : [...prev.packages, pkg],
+      };
+    });
+  };
+
+  const upsertProvider = (provider: ServerProvider) => {
+    setState((prev) => {
+      const exists = prev.providers.some((pr) => pr.id === provider.id);
+      return {
+        ...prev,
+        providers: exists ? prev.providers.map((pr) => (pr.id === provider.id ? provider : pr)) : [...prev.providers, provider],
+      };
+    });
+  };
+
+  const testProviderConnection = (providerId: string) => {
+    setState((prev) => ({
+      ...prev,
+      providers: prev.providers.map((pr) =>
+        pr.id === providerId ? { ...pr, status: 'Connected', lastChecked: 'Just now (200 OK)' } : pr
+      ),
+      adminLogs: addLog(currentAdmin?.name || 'Admin', `Tested API connection for provider ${providerId} — 200 OK`, prev),
+    }));
+  };
+
+  const upsertCoupon = (coupon: Coupon) => {
+    setState((prev) => {
+      const exists = prev.coupons.some((c) => c.id === coupon.id);
+      return {
+        ...prev,
+        coupons: exists ? prev.coupons.map((c) => (c.id === coupon.id ? coupon : c)) : [coupon, ...prev.coupons],
+      };
+    });
+  };
+
+  const upsertStaff = (member: StaffMember) => {
+    setState((prev) => {
+      const exists = prev.staff.some((s) => s.id === member.id);
+      return {
+        ...prev,
+        staff: exists ? prev.staff.map((s) => (s.id === member.id ? member : s)) : [...prev.staff, member],
+      };
+    });
+  };
+
+  const sendNotification = (
+    customerId: string | 'all',
+    title: string,
+    message: string,
+    channel: 'In-Panel' | 'Email' | 'WhatsApp'
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          customerId,
+          title,
+          message,
+          channel,
+          read: false,
+          createdAt: 'Just now',
+        },
+        ...prev.notifications,
+      ],
+      adminLogs: addLog(currentAdmin?.name || 'Admin', `Sent ${channel} notification: ${title}`, prev),
+    }));
+  };
+
+  const markNotificationsRead = () => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+    }));
+  };
+
+  const updateCms = (updates: Partial<CmsSettings>) => {
+    setState((prev) => ({
+      ...prev,
+      cms: { ...prev.cms, ...updates },
+      adminLogs: addLog(currentAdmin?.name || 'Admin', 'Updated Website CMS / General Settings', prev),
+    }));
+  };
+
+  const resetDemoData = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setState(getInitialState());
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        ...state,
+        currentCustomer,
+        currentAdmin,
+        loginCustomer,
+        loginWithGoogle,
+        registerCustomer,
+        loginAdmin,
+        logout,
+        placeOrder,
+        addWalletBalance,
+        adjustCustomerWallet,
+        updateCustomerProfile,
+        serverAction,
+        renewSubscription,
+        toggleAutoRenew,
+        payInvoice,
+        createTicket,
+        replyTicket,
+        updateTicketMeta,
+        provisionOrderManually,
+        retryAutoProvision,
+        updateOrderStatus,
+        upsertService,
+        deleteService,
+        upsertPackage,
+        upsertProvider,
+        testProviderConnection,
+        upsertCoupon,
+        upsertStaff,
+        sendNotification,
+        markNotificationsRead,
+        updateCms,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+};
