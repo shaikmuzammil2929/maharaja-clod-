@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Reveal } from '../components/ScrollReveal';
+import { openRazorpayCheckout } from '../lib/razorpay';
 import { useApp } from '../context/AppContext';
 import { ServiceIcon } from '../components/ServiceIcon';
 import { BillingCycle, HostingPackage } from '../types';
@@ -36,6 +37,7 @@ export const ServicesPage: React.FC = () => {
   const [selectedAddons, setSelectedAddons] = useState<{ label: string; price: number }[]>([]);
   const [orderError, setOrderError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
 
   const BUY_PLAN_CATEGORIES = [
     { slug: 'all', label: 'All Plans' },
@@ -96,23 +98,47 @@ export const ServicesPage: React.FC = () => {
     );
   };
 
-  const handleConfirmOrder = () => {
-    if (!selectedPkg) return;
-    const res = placeOrder({
-      packageId: selectedPkg.id,
-      billingCycle: cycle,
-      os: orderOs,
-      location: orderLoc,
-      hostname: orderHost,
-      paymentMethod: 'Razorpay',
-      couponCode: coupon || undefined,
-      addons: selectedAddons,
+  const handleConfirmOrder = async () => {
+    if (!selectedPkg || !currentCustomer) return;
+    setOrderError('');
+    setPaying(true);
+
+    const base = getPrice(selectedPkg);
+    const addonTotal = selectedAddons.reduce((s, a) => s + a.price, 0);
+    const subtotal = base + addonTotal;
+    const gst = Math.round((subtotal * cms.gstRate) / 100);
+    const totalPayable = subtotal + gst;
+
+    await openRazorpayCheckout({
+      amountInInr: totalPayable,
+      title: selectedPkg.name,
+      description: `${selectedPkg.serviceName} (${cycle.replace('_', ' ')})`,
+      customerName: currentCustomer.name,
+      customerEmail: currentCustomer.email,
+      customerMobile: currentCustomer.mobile,
+      onSuccess: () => {
+        const res = placeOrder({
+          packageId: selectedPkg.id,
+          billingCycle: cycle,
+          os: orderOs,
+          location: orderLoc,
+          hostname: orderHost,
+          paymentMethod: 'Razorpay',
+          couponCode: coupon || undefined,
+          addons: selectedAddons,
+        });
+        setPaying(false);
+        if (!res.ok) {
+          setOrderError(res.error || 'Could not complete order');
+        } else {
+          setOrderSuccess(res.orderId || 'ORD');
+        }
+      },
+      onError: (msg) => {
+        setPaying(false);
+        setOrderError(msg);
+      },
     });
-    if (!res.ok) {
-      setOrderError(res.error || 'Could not complete order');
-    } else {
-      setOrderSuccess(res.orderId || 'ORD');
-    }
   };
 
   return (
@@ -476,11 +502,12 @@ export const ServicesPage: React.FC = () => {
                 </div>
 
                 <button
+                  disabled={paying}
                   onClick={handleConfirmOrder}
-                  className="btn-gold w-full rounded-xl py-3 text-sm inline-flex items-center justify-center gap-2"
+                  className="btn-gold w-full rounded-xl py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   <ShieldCheck className="h-4 w-4" />
-                  Pay &amp; Provision Server
+                  {paying ? 'Opening Razorpay Checkout...' : 'Pay with Razorpay & Provision Server'}
                 </button>
               </>
             )}

@@ -33,6 +33,7 @@ import { BrandLogo } from '../../components/BrandLogo';
 import { StatusBadge } from '../../components/StatusBadge';
 import { ServiceIcon } from '../../components/ServiceIcon';
 import { InvoiceModal } from '../../components/InvoiceModal';
+import { openRazorpayCheckout } from '../../lib/razorpay';
 import { Invoice, SupportTicket, TicketPriority } from '../../types';
 
 export const CustomerPanel: React.FC = () => {
@@ -804,7 +805,21 @@ const CustomerBillingView: React.FC<{
                     View / PDF
                   </button>
                   {inv.status === 'Unpaid' && (
-                    <button onClick={() => onPay(inv.id)} className="btn-gold rounded-lg px-2.5 py-1 text-xs">
+                    <button
+                      onClick={() =>
+                        openRazorpayCheckout({
+                          amountInInr: inv.totalAmount,
+                          title: inv.invoiceNumber,
+                          description: `${inv.serviceName} (${inv.packageName})`,
+                          customerName: inv.customerName,
+                          customerEmail: inv.customerEmail,
+                          customerMobile: '',
+                          onSuccess: () => onPay(inv.id),
+                          onError: () => {},
+                        })
+                      }
+                      className="btn-gold rounded-lg px-2.5 py-1 text-xs"
+                    >
                       Pay Now
                     </button>
                   )}
