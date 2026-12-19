@@ -1,5 +1,7 @@
-export const CLOUDINARY_CLOUD_NAME = 's60ylkkk';
-export const CLOUDINARY_UPLOAD_PRESET = 'ml_default';
+export const CLOUDINARY_CLOUD_NAME =
+  import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 's60ylkkk';
+export const CLOUDINARY_UPLOAD_PRESET =
+  import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'ml_default';
 
 export async function uploadToCloudinary(file: File): Promise<{ url: string } | { error: string }> {
   try {
