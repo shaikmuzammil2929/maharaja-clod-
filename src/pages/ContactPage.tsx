@@ -36,77 +36,101 @@ export const ContactPage: React.FC = () => {
 
         <Reveal>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Support Cards */}
-          <div className="lg:col-span-4 space-y-4">
-            <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-400/40">
-                  <MessageCircle className="h-6 w-6 text-emerald-400" />
+            {/* Left Support Cards */}
+            <div className="lg:col-span-5 space-y-4">
+              {cms.whatsappContactLink?.trim() && (
+                <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-400/40">
+                      <MessageCircle className="h-6 w-6 text-emerald-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-white">WhatsApp Support</h3>
+                      <p className="text-xs text-gray-300">{cms.whatsappNumber}</p>
+                    </div>
+                  </div>
+                  <a
+                    href={cms.whatsappContactLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-full border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                  >
+                    Chat Now →
+                  </a>
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">WhatsApp Support</h3>
-                  <p className="text-xs text-gray-300">{cms.whatsappNumber}</p>
+              )}
+
+              {cms.whatsappGroupLink?.trim() && (
+                <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/40">
+                      <Users className="h-6 w-6 text-amber-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-white">WhatsApp Community</h3>
+                      <p className="text-xs text-gray-300">Join our official group / channel</p>
+                    </div>
+                  </div>
+                  <a
+                    href={cms.whatsappGroupLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-full border border-amber-400/40 bg-purple-950/70 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-purple-900"
+                  >
+                    Join Group →
+                  </a>
+                </div>
+              )}
+
+              <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/40">
+                    <Mail className="h-6 w-6 text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Email Us</h3>
+                    <p className="text-xs text-gray-300">{cms.supportEmail}</p>
+                  </div>
+                </div>
+                <a
+                  href={`mailto:${cms.supportEmail}`}
+                  className="rounded-full border border-amber-400/40 bg-purple-950/70 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-purple-900"
+                >
+                  Send Email →
+                </a>
+              </div>
+
+              <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-500/20 border border-purple-400/40">
+                    <MapPin className="h-6 w-6 text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Our Location</h3>
+                    <p className="text-xs text-gray-300">{cms.address}</p>
+                  </div>
                 </div>
               </div>
-              <a
-                href={`https://wa.me/${cms.whatsappNumber.replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full border border-amber-400/40 bg-purple-950/70 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-purple-900"
-              >
-                Chat Now →
-              </a>
-            </div>
 
-            <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/40">
-                  <Mail className="h-6 w-6 text-amber-400" />
+              <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/40">
+                    <Clock className="h-6 w-6 text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Support Hours</h3>
+                    <p className="text-xs text-gray-300">Available 24/7 (All Days)</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Email Us</h3>
-                  <p className="text-xs text-gray-300">{cms.supportEmail}</p>
-                </div>
-              </div>
-              <a
-                href={`mailto:${cms.supportEmail}`}
-                className="rounded-full border border-amber-400/40 bg-purple-950/70 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-purple-900"
-              >
-                Send Email →
-              </a>
-            </div>
-
-            <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-500/20 border border-purple-400/40">
-                  <MapPin className="h-6 w-6 text-amber-400" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Our Location</h3>
-                  <p className="text-xs text-gray-300">{cms.address}</p>
-                </div>
+                <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-semibold text-emerald-300">
+                  24/7 Online
+                </span>
               </div>
             </div>
 
-            <div className="card-royal rounded-2xl p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/40">
-                  <Clock className="h-6 w-6 text-amber-400" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Support Hours</h3>
-                  <p className="text-xs text-gray-300">Available 24/7 (All Days)</p>
-                </div>
-              </div>
-              <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-semibold text-emerald-300">
-                24/7 Online
-              </span>
-            </div>
-          </div>
-
-          {/* Center Contact Form */}
-          <div className="lg:col-span-5">
-            <form onSubmit={handleSubmit} className="card-royal-static rounded-2xl p-6 space-y-4">
+            {/* Right Contact Form (Map Removed) */}
+            <div className="lg:col-span-7">
+              <form onSubmit={handleSubmit} className="card-royal-static rounded-2xl p-6 sm:p-8 space-y-4 h-full">
               <h2 className="text-xl font-bold text-white flex items-center gap-2">
                 <Mail className="h-5 w-5 text-amber-400" />
                 Send Us a <span className="text-royal-gold">Message</span>
@@ -170,32 +194,8 @@ export const ContactPage: React.FC = () => {
               <button type="submit" className="btn-gold w-full rounded-xl py-3 text-sm inline-flex items-center justify-center gap-2">
                 <Send className="h-4 w-4" /> Send Message
               </button>
-            </form>
-          </div>
-
-          {/* Right Map Card */}
-          <div className="lg:col-span-3">
-            <div className="card-royal-static rounded-2xl p-5 h-full flex flex-col justify-between space-y-4">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-amber-400" />
-                Find Us on <span className="text-royal-gold">Map</span>
-              </h3>
-              <div className="relative flex-1 min-h-[210px] rounded-xl border border-purple-500/30 bg-[#090d1f] overflow-hidden flex items-center justify-center">
-                <div className="absolute inset-0 opacity-25 bg-[radial-gradient(#a855f7_1px,transparent_1px)] [background-size:16px_16px]" />
-                <div className="relative text-center space-y-2 p-4">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 border border-rose-400/50 animate-bounce">
-                    <MapPin className="h-6 w-6 text-rose-400" />
-                  </div>
-                  <div className="rounded-lg bg-white/95 px-3 py-1.5 text-xs font-bold text-gray-900 shadow-lg">
-                    {cms.address}
-                  </div>
-                </div>
-              </div>
-              <p className="text-xs text-gray-300 flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-amber-400" /> {cms.address}
-              </p>
+              </form>
             </div>
-          </div>
           </div>
         </Reveal>
 

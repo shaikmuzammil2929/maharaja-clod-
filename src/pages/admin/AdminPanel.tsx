@@ -15,13 +15,16 @@ import {
   Layers,
   LogOut,
   Menu,
+  MessageCircle,
   RefreshCw,
   Search,
+  Send,
   Server,
   Settings,
   ShieldCheck,
   ShoppingCart,
   Tag,
+  Upload,
   Users,
   X,
   Zap,
@@ -30,10 +33,11 @@ import { useApp } from '../../context/AppContext';
 import { BrandLogo } from '../../components/BrandLogo';
 import { StatusBadge } from '../../components/StatusBadge';
 import { InvoiceModal } from '../../components/InvoiceModal';
+import { uploadToCloudinary } from '../../lib/cloudinary';
 import { HostingPackage, HostingService, Invoice, OrderStatus, TicketPriority, TicketStatus, UserRole } from '../../types';
 
 export const AdminPanel: React.FC = () => {
-  const { currentAdmin, logout } = useApp();
+  const { currentAdmin, logout, supabaseSynced } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -55,6 +59,7 @@ export const AdminPanel: React.FC = () => {
     { label: 'Invoices', path: '/admin/invoices', icon: FileText },
     { label: 'Support Tickets', path: '/admin/tickets', icon: Headphones },
     { label: 'Offers & Coupons', path: '/admin/coupons', icon: Tag },
+    { label: 'WhatsApp Settings', path: '/admin/whatsapp', icon: MessageCircle },
     { label: 'Notifications', path: '/admin/notifications', icon: Bell },
     { label: 'Reports & Analytics', path: '/admin/reports', icon: BarChart3 },
     { label: 'Staff Management', path: '/admin/staff', icon: ShieldCheck },
@@ -125,6 +130,9 @@ export const AdminPanel: React.FC = () => {
               <Menu className="h-5 w-5" />
             </button>
             <h1 className="text-base sm:text-lg font-bold text-white">Admin Dashboard</h1>
+            <span className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold border ${supabaseSynced ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300' : 'border-amber-400/40 bg-amber-500/15 text-amber-300'}`}>
+              ● {supabaseSynced ? 'Supabase Live' : 'Local + Syncing'}
+            </span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -162,6 +170,7 @@ export const AdminPanel: React.FC = () => {
             <Route path="/invoices" element={<AdminInvoicesView />} />
             <Route path="/tickets" element={<AdminTicketsView />} />
             <Route path="/coupons" element={<AdminCouponsView />} />
+            <Route path="/whatsapp" element={<AdminWhatsAppView />} />
             <Route path="/notifications" element={<AdminNotificationsView />} />
             <Route path="/reports" element={<AdminReportsView />} />
             <Route path="/staff" element={<AdminStaffView />} />
@@ -694,6 +703,23 @@ const AdminServicesPlansView: React.FC = () => {
               onChange={(e) => setEditingService({ ...editingService, shortDesc: e.target.value })}
               className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white"
             />
+            <label className="block text-gray-300">Service Image (Cloudinary Upload)</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const res = await uploadToCloudinary(file);
+                  if ('url' in res) setEditingService({ ...editingService, imageUrl: res.url });
+                }}
+                className="text-xs text-gray-300"
+              />
+              {editingService.imageUrl && (
+                <img src={editingService.imageUrl} alt="Service" className="h-9 w-9 rounded-lg object-cover border border-amber-400/50" />
+              )}
+            </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingService(null)} className="rounded-xl border border-purple-500/40 px-4 py-2">Cancel</button>
               <button type="submit" className="btn-gold rounded-xl px-4 py-2">Save Changes</button>
@@ -1122,6 +1148,143 @@ const AdminCouponsView: React.FC = () => {
   );
 };
 
+/* --- ADMIN WHATSAPP SETTINGS & 1-CLICK BROADCAST (Matches image copy 14.png) --- */
+const AdminWhatsAppView: React.FC = () => {
+  const { cms, updateCms, customers, broadcastWhatsAppToAll } = useApp();
+  const [contactLink, setContactLink] = useState(cms.whatsappContactLink || '');
+  const [groupLink, setGroupLink] = useState(cms.whatsappGroupLink || '');
+  const [saved, setSaved] = useState(false);
+
+  const [broadcastMsg, setBroadcastMsg] = useState(
+    'Hello from MAHARAJA Cloud! Enjoy 20% OFF on Linux, Windows VPS, Premium IP & Proxy IP with code ROYAL20.'
+  );
+  const [broadcastSent, setBroadcastSent] = useState(false);
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          updateCms({
+            whatsappContactLink: contactLink.trim(),
+            whatsappGroupLink: groupLink.trim(),
+          });
+          setSaved(true);
+        }}
+        className="card-royal-static rounded-2xl p-6 space-y-4 border border-amber-400/40"
+      >
+        <div>
+          <h2 className="text-xl font-bold text-amber-300">WhatsApp Contact &amp; Community Links</h2>
+          <p className="text-xs text-gray-300 mt-1">
+            Add your WhatsApp direct-contact link and a separate group/channel invite link. These appear as two buttons on the public website.
+          </p>
+        </div>
+
+        {saved && (
+          <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-xs text-emerald-200">
+            WhatsApp links saved and synced to the live website!
+          </div>
+        )}
+
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block font-semibold text-white mb-1.5">WhatsApp Contact Link</label>
+            <input
+              value={contactLink}
+              onChange={(e) => setContactLink(e.target.value)}
+              placeholder="https://wa.me/91XXXXXXXXXX"
+              className="w-full rounded-xl border border-amber-400/40 bg-[#080412] px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-white mb-1.5">WhatsApp Group / Channel Link</label>
+            <input
+              value={groupLink}
+              onChange={(e) => setGroupLink(e.target.value)}
+              placeholder="https://chat.whatsapp.com/... or https://whatsapp.com/channel/..."
+              className="w-full rounded-xl border border-amber-400/40 bg-[#080412] px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <button type="submit" className="btn-gold rounded-xl px-5 py-2.5 text-xs">
+            Save WhatsApp Links
+          </button>
+          <p className="text-[11px] text-gray-400">Leave a field blank to hide that button. Use HTTPS links only.</p>
+        </div>
+      </form>
+
+      {/* One-Click WhatsApp Broadcast to Everyone */}
+      <div className="card-royal-static rounded-2xl p-6 space-y-4 border border-emerald-400/40">
+        <div>
+          <h2 className="text-xl font-bold text-emerald-300 flex items-center gap-2">
+            <MessageCircle className="h-5 w-5" /> 1-Click WhatsApp Broadcast to Everyone
+          </h2>
+          <p className="text-xs text-gray-300 mt-1">
+            Send a WhatsApp announcement to all {customers.length} registered customers and your WhatsApp community in a single click.
+          </p>
+        </div>
+
+        {broadcastSent && (
+          <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-xs text-emerald-200">
+            WhatsApp broadcast dispatched to all {customers.length} customers!
+          </div>
+        )}
+
+        <textarea
+          rows={3}
+          value={broadcastMsg}
+          onChange={(e) => setBroadcastMsg(e.target.value)}
+          placeholder="Type your WhatsApp message for everyone..."
+          className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3.5 py-2.5 text-sm text-white"
+        />
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              broadcastWhatsAppToAll(broadcastMsg);
+              setBroadcastSent(true);
+            }}
+            className="btn-gold rounded-xl px-5 py-2.5 text-xs inline-flex items-center gap-2"
+          >
+            <Send className="h-4 w-4" /> Send to Everyone in 1-Click ({customers.length} Customers)
+          </button>
+
+          {groupLink.trim() && (
+            <a
+              href={groupLink}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+            >
+              Open WhatsApp Group / Channel →
+            </a>
+          )}
+        </div>
+
+        <div className="pt-2 border-t border-purple-500/20">
+          <p className="text-[11px] text-gray-400 mb-2">Direct 1-Click WhatsApp links per customer:</p>
+          <div className="flex flex-wrap gap-2">
+            {customers.map((c) => (
+              <a
+                key={c.id}
+                href={`https://wa.me/${c.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(broadcastMsg)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+              >
+                WhatsApp {c.name} →
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /* --- ADMIN NOTIFICATIONS --- */
 const AdminNotificationsView: React.FC = () => {
   const { customers, sendNotification, notifications } = useApp();
@@ -1323,6 +1486,22 @@ const AdminSettingsView: React.FC = () => {
           <input type="checkbox" checked={form.maintenanceMode} onChange={(e) => setForm({ ...form, maintenanceMode: e.target.checked })} />
           Maintenance Mode
         </label>
+        <div className="sm:col-span-2 flex flex-wrap items-center gap-3 rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2.5">
+          <Upload className="h-4 w-4 text-amber-400" />
+          <span className="text-gray-300">Upload Brand Logo (Cloudinary):</span>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const res = await uploadToCloudinary(file);
+              if ('url' in res) setForm({ ...form, logoUrl: res.url });
+            }}
+            className="text-xs text-gray-300"
+          />
+          {form.logoUrl && <img src={form.logoUrl} alt="Logo Preview" className="h-8 w-8 rounded-full object-cover border border-amber-400/50" />}
+        </div>
       </div>
       <div className="flex flex-wrap gap-3 pt-2">
         <button type="submit" className="btn-gold rounded-xl px-6 py-2.5 text-xs">Save General Settings</button>

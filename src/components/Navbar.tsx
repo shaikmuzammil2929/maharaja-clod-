@@ -41,12 +41,22 @@ export const Navbar: React.FC = () => {
           >
             <NavLink to="/services" className={navLinkClass}>
               <span className="inline-flex items-center gap-1">
-                Services <ChevronDown className="h-3.5 w-3.5" />
+                Buy Plan <ChevronDown className="h-3.5 w-3.5" />
               </span>
             </NavLink>
             {servicesDrop && (
               <div className="absolute left-0 top-full pt-2 w-64">
                 <div className="card-royal-static rounded-xl p-2 shadow-2xl">
+                  <button
+                    onClick={() => {
+                      setServicesDrop(false);
+                      navigate('/services');
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-semibold text-amber-300 hover:bg-purple-500/20 transition"
+                  >
+                    <span>All Plans</span>
+                    <span className="text-xs">View All</span>
+                  </button>
                   {services
                     .filter((s) => s.active && s.published)
                     .map((srv) => (
@@ -134,7 +144,7 @@ export const Navbar: React.FC = () => {
         <div className="lg:hidden border-t border-purple-500/30 bg-[#0a0414]/98 px-4 py-4 space-y-2">
           {[
             { label: 'Home', to: '/' },
-            { label: 'Services & Plans', to: '/services' },
+            { label: 'Buy Plan', to: '/services' },
             { label: 'About Us', to: '/about' },
             { label: 'Features', to: '/features' },
             { label: 'Contact Us', to: '/contact' },

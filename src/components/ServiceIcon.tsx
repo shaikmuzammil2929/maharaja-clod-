@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, Cpu, HardDrive, Monitor, Server, Terminal, Users } from 'lucide-react';
+import { Cloud, Cpu, Globe, HardDrive, Monitor, Server, Shield, Terminal, Users } from 'lucide-react';
 import { HostingService } from '../types';
 
 export const ServiceIcon: React.FC<{ name: HostingService['iconName']; className?: string }> = ({
@@ -19,6 +19,10 @@ export const ServiceIcon: React.FC<{ name: HostingService['iconName']; className
       return <Cloud className={className} />;
     case 'reseller':
       return <Users className={className} />;
+    case 'premium_ip':
+      return <Shield className={className} />;
+    case 'proxy_ip':
+      return <Globe className={className} />;
     default:
       return <HardDrive className={className} />;
   }

@@ -79,7 +79,7 @@ export const CustomerPanel: React.FC = () => {
   const navItems = [
     { label: 'Dashboard', path: '/customer', icon: Home },
     { label: 'Recent Orders', path: '/customer/orders', icon: ShoppingCart },
-    { label: 'Services', path: '/customer/services', icon: Layers },
+    { label: 'Buy Plan', path: '/customer/services', icon: Layers },
     { label: 'My Servers', path: '/customer/servers', icon: Server },
     { label: 'Subscriptions', path: '/customer/subscriptions', icon: CalendarClock },
     { label: 'Billing & Invoices', path: '/customer/billing', icon: FileText },
@@ -378,14 +378,14 @@ const CustomerOverview: React.FC<{
         </div>
       </div>
 
-      {/* Our Services Quick Strip */}
+      {/* Buy Plan Quick Strip */}
       <div className="card-royal-static rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-white">Our Services</h3>
-          <Link to="/services" className="text-xs text-amber-400 hover:underline">View All Services →</Link>
+          <h3 className="font-bold text-white">Buy Plan</h3>
+          <Link to="/services" className="text-xs text-amber-400 hover:underline">View All Plans →</Link>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {services.map((srv) => (
+          {services.slice(0, 6).map((srv) => (
             <Link
               key={srv.id}
               to={`/services?category=${srv.slug}`}
@@ -393,7 +393,7 @@ const CustomerOverview: React.FC<{
             >
               <ServiceIcon name={srv.iconName} className="h-6 w-6 text-amber-400" />
               <div className="text-xs font-semibold text-white">{srv.name}</div>
-              <span className="btn-gold rounded-lg px-2.5 py-1 text-[10px]">Order Now →</span>
+              <span className="btn-gold rounded-lg px-2.5 py-1 text-[10px]">Buy Plan →</span>
             </Link>
           ))}
         </div>
@@ -497,11 +497,38 @@ const CustomerOrdersView: React.FC<{
 
 const CustomerServicesView: React.FC = () => {
   const { services } = useApp();
+  const [cat, setCat] = useState('all');
+  const categories = [
+    { slug: 'all', label: 'All Plans' },
+    { slug: 'linux', label: 'Linux' },
+    { slug: 'windows-vps', label: 'Windows VPS' },
+    { slug: 'premium-ip', label: 'Premium IP' },
+    { slug: 'proxy-ip', label: 'Proxy IP' },
+  ];
+  const visible = cat === 'all' ? services : services.filter((s) => s.slug === cat);
+
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold text-white">Browse &amp; Order Hosting Services</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-white">Buy Plan &amp; Add-ons</h2>
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <button
+              key={c.slug}
+              onClick={() => setCat(c.slug)}
+              className={`rounded-full px-3.5 py-1 text-xs font-semibold border transition ${
+                cat === c.slug
+                  ? 'border-amber-400 bg-amber-400/20 text-amber-300'
+                  : 'border-purple-500/35 text-gray-300 hover:border-purple-400'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {services.map((srv) => (
+        {visible.map((srv) => (
           <div key={srv.id} className="card-royal rounded-2xl p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-2">
               <div className="flex items-center gap-3">
@@ -514,7 +541,7 @@ const CustomerServicesView: React.FC = () => {
               <p className="text-xs text-gray-300">{srv.shortDesc}</p>
             </div>
             <Link to={`/services?category=${srv.slug}`} className="btn-gold rounded-xl py-2.5 text-center text-xs">
-              Configure &amp; Order →
+              Buy Plan &amp; Add-ons →
             </Link>
           </div>
         ))}

@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { supabase, STORE_DOC_ID } from '../lib/supabase';
 import {
   BillingCycle,
   CmsSettings,
@@ -105,6 +106,7 @@ interface PlaceOrderInput {
   hostname: string;
   paymentMethod: 'Razorpay' | 'Wallet';
   couponCode?: string;
+  addons?: { label: string; price: number }[];
 }
 
 interface AppContextValue extends AppState {
@@ -137,16 +139,21 @@ interface AppContextValue extends AppState {
   upsertCoupon: (coupon: Coupon) => void;
   upsertStaff: (member: StaffMember) => void;
   sendNotification: (customerId: string | 'all', title: string, message: string, channel: 'In-Panel' | 'Email' | 'WhatsApp') => void;
+  broadcastWhatsAppToAll: (message: string) => void;
   markNotificationsRead: () => void;
   updateCms: (updates: Partial<CmsSettings>) => void;
   resetDemoData: () => void;
+  supabaseSynced: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(getInitialState);
+  const [supabaseSynced, setSupabaseSynced] = useState(false);
+  const skipNextRemoteSync = useRef(false);
 
+  // Persist locally
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -154,6 +161,103 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore storage quota errors
     }
   }, [state]);
+
+  // Initial load from Supabase + Realtime subscription (Admin changes -> live website)
+  useEffect(() => {
+    let active = true;
+    const loadFromSupabase = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('maharaja_store')
+          .select('data')
+          .eq('id', STORE_DOC_ID)
+          .maybeSingle();
+
+        if (!error && data?.data && active) {
+          skipNextRemoteSync.current = true;
+          setState((prev) => ({
+            ...(data.data as Omit<AppState, 'auth'>),
+            auth: prev.auth,
+          }));
+          setSupabaseSynced(true);
+        } else if (!error && !data && active) {
+          // Seed initial data into Supabase if empty
+          const { auth: _auth, ...shared } = state;
+          await supabase.from('maharaja_store').upsert({
+            id: STORE_DOC_ID,
+            data: shared,
+            updated_at: new Date().toISOString(),
+          });
+          setSupabaseSynced(true);
+        }
+      } catch {
+        // Fallback silently to localStorage if Supabase table isn't created yet
+      }
+    };
+    loadFromSupabase();
+
+    const channel = supabase
+      .channel('maharaja_store_realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'maharaja_store', filter: `id=eq.${STORE_DOC_ID}` },
+        (payload) => {
+          const newData = (payload.new as { data?: Omit<AppState, 'auth'> })?.data;
+          if (newData && active) {
+            skipNextRemoteSync.current = true;
+            setState((prev) => ({
+              ...newData,
+              auth: prev.auth,
+            }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Push shared state changes to Supabase
+  useEffect(() => {
+    if (skipNextRemoteSync.current) {
+      skipNextRemoteSync.current = false;
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const { auth: _auth, ...shared } = state;
+        const { error } = await supabase.from('maharaja_store').upsert({
+          id: STORE_DOC_ID,
+          data: shared,
+          updated_at: new Date().toISOString(),
+        });
+        if (!error) setSupabaseSynced(true);
+      } catch {
+        // ignore network errors
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [
+    state.customers,
+    state.staff,
+    state.services,
+    state.packages,
+    state.providers,
+    state.orders,
+    state.servers,
+    state.subscriptions,
+    state.transactions,
+    state.invoices,
+    state.tickets,
+    state.coupons,
+    state.notifications,
+    state.cms,
+    state.adminLogs,
+  ]);
 
   const currentCustomer =
     state.auth.type === 'customer'
@@ -264,14 +368,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const pkg = state.packages.find((p) => p.id === input.packageId);
     if (!pkg) return { ok: false, error: 'Selected package not found.' };
 
+    const addonTotal = (input.addons || []).reduce((sum, a) => sum + a.price, 0);
     const basePrice =
-      input.billingCycle === 'monthly'
+      (input.billingCycle === 'monthly'
         ? pkg.monthlyPrice
         : input.billingCycle === 'quarterly'
         ? pkg.quarterlyPrice
         : input.billingCycle === 'half_yearly'
         ? pkg.halfYearlyPrice
-        : pkg.yearlyPrice;
+        : pkg.yearlyPrice) + addonTotal;
 
     let discountAmount = 0;
     if (input.couponCode) {
@@ -321,6 +426,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       provisioningStatus: isAuto ? 'Provisioned' : 'Pending',
       status: isAuto ? 'Completed' : 'Processing',
       couponCode: input.couponCode,
+      addons: input.addons?.map((a) => a.label),
       createdAt: nowDate,
     };
 
@@ -829,6 +935,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+  const broadcastWhatsAppToAll = (message: string) => {
+    if (!message.trim()) return;
+    setState((prev) => ({
+      ...prev,
+      notifications: [
+        {
+          id: `notif-wa-${Date.now()}`,
+          customerId: 'all',
+          title: 'WhatsApp Broadcast Message',
+          message: message.trim(),
+          channel: 'WhatsApp',
+          read: false,
+          createdAt: 'Just now',
+        },
+        ...prev.notifications,
+      ],
+      adminLogs: addLog(currentAdmin?.name || 'Admin', `1-Click WhatsApp Broadcast sent to all ${prev.customers.length} customers`, prev),
+    }));
+  };
+
   const markNotificationsRead = () => {
     setState((prev) => ({
       ...prev,
@@ -882,9 +1008,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         upsertCoupon,
         upsertStaff,
         sendNotification,
+        broadcastWhatsAppToAll,
         markNotificationsRead,
         updateCms,
         resetDemoData,
+        supabaseSynced,
       }}
     >
       {children}

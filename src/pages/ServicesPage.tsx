@@ -33,8 +33,23 @@ export const ServicesPage: React.FC = () => {
   const [orderLoc, setOrderLoc] = useState('');
   const [orderHost, setOrderHost] = useState('');
   const [coupon, setCoupon] = useState('');
+  const [selectedAddons, setSelectedAddons] = useState<{ label: string; price: number }[]>([]);
   const [orderError, setOrderError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
+
+  const BUY_PLAN_CATEGORIES = [
+    { slug: 'all', label: 'All Plans' },
+    { slug: 'linux', label: 'Linux' },
+    { slug: 'windows-vps', label: 'Windows VPS' },
+    { slug: 'premium-ip', label: 'Premium IP' },
+    { slug: 'proxy-ip', label: 'Proxy IP' },
+  ];
+
+  const ADDON_OPTIONS = [
+    { label: 'Extra Premium IPv4', price: 199 },
+    { label: 'Private Proxy IP Add-on', price: 149 },
+    { label: 'Managed Backups & DDoS Shield', price: 249 },
+  ];
 
   const visibleServices = services.filter((s) => s.active && s.published).sort((a, b) => a.displayOrder - b.displayOrder);
 
@@ -68,8 +83,17 @@ export const ServicesPage: React.FC = () => {
     setOrderLoc(pkg.locations[0] || 'Mumbai, India');
     setOrderHost(`srv-${Math.floor(100 + Math.random() * 899)}.maharajavps.in`);
     setCoupon('');
+    setSelectedAddons([]);
     setOrderError('');
     setOrderSuccess(null);
+  };
+
+  const toggleAddon = (addon: { label: string; price: number }) => {
+    setSelectedAddons((prev) =>
+      prev.some((a) => a.label === addon.label)
+        ? prev.filter((a) => a.label !== addon.label)
+        : [...prev, addon]
+    );
   };
 
   const handleConfirmOrder = () => {
@@ -82,6 +106,7 @@ export const ServicesPage: React.FC = () => {
       hostname: orderHost,
       paymentMethod: 'Razorpay',
       couponCode: coupon || undefined,
+      addons: selectedAddons,
     });
     if (!res.ok) {
       setOrderError(res.error || 'Could not complete order');
@@ -96,12 +121,12 @@ export const ServicesPage: React.FC = () => {
         {/* Hero */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-4">
-            <p className="text-xs font-semibold text-amber-300 uppercase tracking-widest">Home &gt; Services</p>
+            <p className="text-xs font-semibold text-amber-300 uppercase tracking-widest">Home &gt; Buy Plan</p>
             <h1 className="text-3xl sm:text-5xl font-extrabold text-white">
-              Our Hosting <span className="text-royal-gold">Services</span>
+              Buy Your <span className="text-royal-gold">Cloud Plan</span>
             </h1>
             <p className="text-sm sm:text-base text-gray-300 max-w-xl">
-              Powerful, secure and scalable hosting solutions for individuals, businesses and resellers.
+              Powerful, secure and scalable Linux, Windows VPS, Premium IP &amp; Proxy IP solutions with Add-ons.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               {['High Performance', 'Secure & Reliable', 'Scalable Infrastructure', '24/7 Support'].map((b) => (
@@ -195,29 +220,19 @@ export const ServicesPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Category Filter Pills */}
+          {/* Category Filter Pills (All Plans, Linux, Windows VPS, Premium IP, Proxy IP) */}
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setSearchParams({})}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold border transition ${
-                activeCategory === 'all'
-                  ? 'border-amber-400 bg-amber-400/20 text-amber-300'
-                  : 'border-purple-500/30 bg-purple-950/40 text-gray-300 hover:border-purple-400'
-              }`}
-            >
-              All Plans
-            </button>
-            {visibleServices.map((s) => (
+            {BUY_PLAN_CATEGORIES.map((cat) => (
               <button
-                key={s.id}
-                onClick={() => setSearchParams({ category: s.slug })}
+                key={cat.slug}
+                onClick={() => setSearchParams(cat.slug === 'all' ? {} : { category: cat.slug })}
                 className={`rounded-full px-4 py-1.5 text-xs font-semibold border transition ${
-                  activeCategory === s.slug
+                  activeCategory === cat.slug
                     ? 'border-amber-400 bg-amber-400/20 text-amber-300'
                     : 'border-purple-500/30 bg-purple-950/40 text-gray-300 hover:border-purple-400'
                 }`}
               >
-                {s.name}
+                {cat.label}
               </button>
             ))}
           </div>
@@ -403,18 +418,60 @@ export const ServicesPage: React.FC = () => {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs text-gray-300 mb-1.5">Optional Add-ons</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {ADDON_OPTIONS.map((addon) => {
+                      const active = selectedAddons.some((a) => a.label === addon.label);
+                      return (
+                        <button
+                          key={addon.label}
+                          type="button"
+                          onClick={() => toggleAddon(addon)}
+                          className={`rounded-xl border p-2 text-left text-xs transition ${
+                            active
+                              ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                              : 'border-purple-500/35 bg-[#080412] text-gray-300 hover:border-purple-400'
+                          }`}
+                        >
+                          <div className="font-semibold">{addon.label}</div>
+                          <div className="text-[11px] text-amber-300">+₹{addon.price}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="rounded-xl border border-purple-500/30 bg-purple-950/40 p-4 space-y-1.5 text-sm">
                   <div className="flex justify-between text-gray-300">
                     <span>Package ({cycle.replace('_', ' ')})</span>
                     <span>₹{getPrice(selectedPkg)}</span>
                   </div>
+                  {selectedAddons.length > 0 && (
+                    <div className="flex justify-between text-gray-300">
+                      <span>Add-ons ({selectedAddons.length})</span>
+                      <span>+₹{selectedAddons.reduce((s, a) => s + a.price, 0)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-gray-300">
                     <span>GST ({cms.gstRate}%)</span>
-                    <span>₹{Math.round((getPrice(selectedPkg) * cms.gstRate) / 100)}</span>
+                    <span>
+                      ₹
+                      {Math.round(
+                        ((getPrice(selectedPkg) + selectedAddons.reduce((s, a) => s + a.price, 0)) * cms.gstRate) / 100
+                      )}
+                    </span>
                   </div>
                   <div className="flex justify-between border-t border-purple-500/30 pt-2 font-bold text-amber-300 text-base">
                     <span>Total Payable</span>
-                    <span>₹{getPrice(selectedPkg) + Math.round((getPrice(selectedPkg) * cms.gstRate) / 100)}</span>
+                    <span>
+                      ₹
+                      {getPrice(selectedPkg) +
+                        selectedAddons.reduce((s, a) => s + a.price, 0) +
+                        Math.round(
+                          ((getPrice(selectedPkg) + selectedAddons.reduce((s, a) => s + a.price, 0)) * cms.gstRate) / 100
+                        )}
+                    </span>
                   </div>
                 </div>
 

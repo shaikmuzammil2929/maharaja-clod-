@@ -51,7 +51,8 @@ export interface HostingService {
   shortDesc: string;
   longDesc: string;
   startingPrice: number;
-  iconName: 'linux' | 'windows' | 'rdp' | 'dedicated' | 'cloud' | 'reseller';
+  iconName: 'linux' | 'windows' | 'rdp' | 'dedicated' | 'cloud' | 'reseller' | 'premium_ip' | 'proxy_ip';
+  imageUrl?: string;
   features: string[];
   displayOrder: number;
   active: boolean;
@@ -66,6 +67,7 @@ export interface HostingPackage {
   description: string;
   providerId: string;
   providerProductId: string;
+  imageUrl?: string;
   cpuCores: number;
   ramGb: number;
   storageGb: number;
@@ -128,6 +130,7 @@ export interface Order {
   provisioningStatus: 'Provisioned' | 'Pending' | 'In Progress' | 'Failed';
   status: OrderStatus;
   couponCode?: string;
+  addons?: string[];
   createdAt: string;
 }
 
@@ -259,9 +262,12 @@ export interface CmsSettings {
   vision: string;
   mission: string;
   companyName: string;
+  logoUrl?: string;
   supportEmail: string;
   mobileNumber: string;
   whatsappNumber: string;
+  whatsappContactLink: string;
+  whatsappGroupLink: string;
   address: string;
   gstRate: number;
   currencySymbol: string;
