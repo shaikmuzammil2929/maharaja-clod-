@@ -6,8 +6,8 @@ import { useApp } from '../context/AppContext';
 export const CustomerLoginPage: React.FC = () => {
   const { loginCustomer, loginWithGoogle } = useApp();
   const navigate = useNavigate();
-  const [identifier, setIdentifier] = useState('rajesh@example.com');
-  const [password, setPassword] = useState('123456');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [forgotMsg, setForgotMsg] = useState('');
