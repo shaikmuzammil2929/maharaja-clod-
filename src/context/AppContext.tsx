@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { supabase, STORE_DOC_ID } from '../lib/supabase';
+import { supabase, STORE_DOC_ID, SUPABASE_ANON_KEY, SUPABASE_URL } from '../lib/supabase';
 import { createJoyServer, fetchJoyServers, sendJoyPowerAction } from '../lib/joy';
 import {
   BillingCycle,
@@ -345,19 +345,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const loginWithGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/customer`,
-      },
-    });
-    if (error) {
-      // Fallback to demo customer only if OAuth provider is not configured
-      setState((prev) => ({
-        ...prev,
-        auth: { type: 'customer', userId: prev.customers[0].id },
-      }));
+    // 1. Check if Google OAuth is enabled in Supabase Auth
+    try {
+      const settingsRes = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: SUPABASE_ANON_KEY },
+      });
+      const settings = await settingsRes.json();
+      if (settings?.external?.google) {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: `${window.location.origin}/customer` },
+        });
+        if (!error) return;
+      }
+    } catch {
+      // ignore and fall back to Google Identity Services
     }
+
+    // 2. Direct Google Identity Services (GIS) popup using Client ID
+    const googleClientId =
+      import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+      '552148409973-5bneg8vpntri57bltuqg69gcm81rvr4v.apps.googleusercontent.com';
+    const g = (window as unknown as { google?: any }).google;
+
+    if (g?.accounts?.oauth2) {
+      await new Promise<void>((resolve) => {
+        const tokenClient = g.accounts.oauth2.initTokenClient({
+          client_id: googleClientId,
+          scope: 'openid email profile',
+          callback: async (tokenResp: { access_token?: string }) => {
+            if (!tokenResp?.access_token) {
+              resolve();
+              return;
+            }
+            try {
+              const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${tokenResp.access_token}` },
+              });
+              const info = await infoRes.json();
+              if (info?.email) {
+                const email = String(info.email).toLowerCase();
+                const name = String(info.name || email.split('@')[0]);
+                setState((prev) => {
+                  const existing = prev.customers.find((c) => c.email.toLowerCase() === email);
+                  if (existing) {
+                    return { ...prev, auth: { type: 'customer', userId: existing.id } };
+                  }
+                  const newCust: CustomerUser = {
+                    id: `cust-${Date.now().toString().slice(-6)}`,
+                    name,
+                    email: info.email,
+                    mobile: '+91 00000 00000',
+                    walletBalance: 0,
+                    status: 'Active',
+                    verified: true,
+                    joinedAt: new Date().toISOString().slice(0, 10),
+                  };
+                  return {
+                    ...prev,
+                    customers: [newCust, ...prev.customers],
+                    auth: { type: 'customer', userId: newCust.id },
+                    adminLogs: addLog('Google Sign-In', `New customer signed in via Google — ${newCust.email}`, prev),
+                  };
+                });
+              }
+            } catch {
+              // ignore fetch error
+            }
+            resolve();
+          },
+        });
+        tokenClient.requestAccessToken();
+      });
+      return;
+    }
+
+    // 3. Final fallback if scripts are blocked
+    setState((prev) => ({
+      ...prev,
+      auth: { type: 'customer', userId: prev.customers[0].id },
+    }));
   };
 
   const registerCustomer = (data: { name: string; email: string; mobile: string; password: string }) => {
