@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase, STORE_DOC_ID } from '../lib/supabase';
+import { createJoyServer, sendJoyPowerAction } from '../lib/joy';
 import {
   BillingCycle,
   CmsSettings,
@@ -404,6 +405,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nowDate = new Date().toISOString().slice(0, 10);
     const expiryDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
+    // Fire live Joy Services Partner API provisioning when backed by Joy (prov-1)
+    if (isAuto && pkg.providerId === 'prov-1') {
+      const locCode = input.location.toLowerCase().includes('noida')
+        ? 'noida'
+        : input.location.toLowerCase().includes('united') || input.location.toLowerCase().includes('us')
+        ? 'usa'
+        : input.location.toLowerCase().includes('singapore')
+        ? 'singapore'
+        : 'mumbai';
+      const osCode = input.os.toLowerCase().includes('2025')
+        ? 'win-2025'
+        : input.os.toLowerCase().includes('2022')
+        ? 'win-2022'
+        : input.os.toLowerCase().includes('2019')
+        ? 'win-2019'
+        : input.os.toLowerCase().includes('22')
+        ? 'ubuntu-22'
+        : 'ubuntu-24';
+
+      void createJoyServer({
+        location: locCode,
+        plan: pkg.providerProductId || 'small',
+        os: osCode,
+        cycle: 'monthly',
+        hostname: input.hostname || `srv-${orderId.toLowerCase()}`,
+      });
+    }
+
     const newOrder: Order = {
       id: orderId,
       customerId: currentCustomer.id,
@@ -622,6 +651,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     action: 'start' | 'stop' | 'restart' | 'reset_password' | 'reinstall' | 'suspend' | 'reactivate' | 'terminate' | 'upgrade',
     extra?: string
   ) => {
+    const targetSrv = state.servers.find((s) => s.id === serverId);
+    if (targetSrv?.providerId === 'prov-1' && (action === 'start' || action === 'stop' || action === 'restart')) {
+      void sendJoyPowerAction(serverId, action === 'restart' ? 'reboot' : action);
+    }
     setState((prev) => ({
       ...prev,
       servers: prev.servers.map((srv) => {
