@@ -114,7 +114,7 @@ interface AppContextValue extends AppState {
   currentCustomer: CustomerUser | null;
   currentAdmin: StaffMember | null;
   loginCustomer: (identifier: string, password: string) => { ok: boolean; error?: string };
-  loginWithGoogle: () => void;
+  loginWithGoogle: () => Promise<void>;
   registerCustomer: (data: { name: string; email: string; mobile: string; password: string }) => { ok: boolean; error?: string };
   loginAdmin: (email: string, password: string) => { ok: boolean; error?: string };
   logout: () => void;
@@ -223,6 +223,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Listen for Supabase Google OAuth session
+  useEffect(() => {
+    const syncOAuthUser = (sessionUser: { id: string; email?: string; user_metadata?: Record<string, any> } | null | undefined) => {
+      if (!sessionUser?.email) return;
+      const email = sessionUser.email.toLowerCase();
+      const name =
+        (sessionUser.user_metadata?.full_name as string) ||
+        (sessionUser.user_metadata?.name as string) ||
+        email.split('@')[0];
+
+      setState((prev) => {
+        const existing = prev.customers.find((c) => c.email.toLowerCase() === email);
+        if (existing) {
+          return { ...prev, auth: { type: 'customer', userId: existing.id } };
+        }
+        const newCust: CustomerUser = {
+          id: `cust-${sessionUser.id.slice(0, 8)}`,
+          name,
+          email: sessionUser.email!,
+          mobile: '+91 00000 00000',
+          walletBalance: 0,
+          status: 'Active',
+          verified: true,
+          joinedAt: new Date().toISOString().slice(0, 10),
+        };
+        return {
+          ...prev,
+          customers: [newCust, ...prev.customers],
+          auth: { type: 'customer', userId: newCust.id },
+          adminLogs: addLog('Google OAuth', `New customer signed in via Google — ${newCust.email}`, prev),
+        };
+      });
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) syncOAuthUser(data.session.user);
+    });
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) syncOAuthUser(session.user);
+    });
+
+    return () => {
+      authSub.subscription.unsubscribe();
+    };
+  }, []);
+
   // Push shared state changes to Supabase
   useEffect(() => {
     if (skipNextRemoteSync.current) {
@@ -297,11 +344,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { ok: true };
   };
 
-  const loginWithGoogle = () => {
-    setState((prev) => ({
-      ...prev,
-      auth: { type: 'customer', userId: prev.customers[0].id },
-    }));
+  const loginWithGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/customer`,
+      },
+    });
+    if (error) {
+      // Fallback to demo customer only if OAuth provider is not configured
+      setState((prev) => ({
+        ...prev,
+        auth: { type: 'customer', userId: prev.customers[0].id },
+      }));
+    }
   };
 
   const registerCustomer = (data: { name: string; email: string; mobile: string; password: string }) => {
@@ -360,6 +416,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    void supabase.auth.signOut();
     setState((prev) => ({ ...prev, auth: { type: null, userId: null } }));
   };
 

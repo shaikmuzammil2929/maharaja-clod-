@@ -101,8 +101,7 @@ export const CustomerLoginPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              loginWithGoogle();
-              navigate('/customer');
+              void loginWithGoogle();
             }}
             className="w-full rounded-xl bg-white py-2.5 text-sm font-semibold text-gray-900 hover:bg-gray-100 transition inline-flex items-center justify-center gap-2"
           >
