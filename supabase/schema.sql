@@ -9,6 +9,9 @@ create table if not exists public.maharaja_store (
 
 alter table public.maharaja_store enable row level security;
 
+grant usage on schema public to anon, authenticated;
+grant all on table public.maharaja_store to anon, authenticated;
+
 drop policy if exists "Allow anon read maharaja_store" on public.maharaja_store;
 create policy "Allow anon read maharaja_store"
   on public.maharaja_store

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase, STORE_DOC_ID } from '../lib/supabase';
-import { createJoyServer, sendJoyPowerAction } from '../lib/joy';
+import { createJoyServer, fetchJoyServers, sendJoyPowerAction } from '../lib/joy';
 import {
   BillingCycle,
   CmsSettings,
@@ -141,6 +141,7 @@ interface AppContextValue extends AppState {
   upsertStaff: (member: StaffMember) => void;
   sendNotification: (customerId: string | 'all', title: string, message: string, channel: 'In-Panel' | 'Email' | 'WhatsApp') => void;
   broadcastWhatsAppToAll: (message: string) => void;
+  syncJoyServers: () => Promise<number>;
   markNotificationsRead: () => void;
   updateCms: (updates: Partial<CmsSettings>) => void;
   resetDemoData: () => void;
@@ -405,6 +406,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nowDate = new Date().toISOString().slice(0, 10);
     const expiryDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
+    const serverId = `vm-${Math.floor(200 + Math.random() * 799)}`;
+
     // Fire live Joy Services Partner API provisioning when backed by Joy (prov-1)
     if (isAuto && pkg.providerId === 'prov-1') {
       const locCode = input.location.toLowerCase().includes('noida')
@@ -424,12 +427,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? 'ubuntu-22'
         : 'ubuntu-24';
 
+      const joyCycle =
+        input.billingCycle === 'quarterly'
+          ? 'quarterly'
+          : input.billingCycle === 'half_yearly'
+          ? 'semiannual'
+          : input.billingCycle === 'yearly'
+          ? 'annual'
+          : 'monthly';
+
       void createJoyServer({
+        customer_ref: currentCustomer.id,
+        customer_name: currentCustomer.name,
+        customer_email: currentCustomer.email,
         location: locCode,
         plan: pkg.providerProductId || 'small',
         os: osCode,
-        cycle: 'monthly',
+        cycle: joyCycle,
         hostname: input.hostname || `srv-${orderId.toLowerCase()}`,
+      }).then((joyRes) => {
+        if (joyRes.ok && joyRes.server) {
+          const liveIp = joyRes.server.ip || joyRes.server.ipv4;
+          const livePass = joyRes.server.password;
+          const joyId = joyRes.server.id ? String(joyRes.server.id) : undefined;
+          setState((prev) => ({
+            ...prev,
+            servers: prev.servers.map((s) =>
+              s.id === serverId
+                ? {
+                    ...s,
+                    id: joyId || s.id,
+                    ipAddress: liveIp || s.ipAddress,
+                    password: livePass || s.password,
+                    status: 'Active',
+                  }
+                : s
+            ),
+          }));
+        }
       });
     }
 
@@ -478,7 +513,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const provider = state.providers.find((pr) => pr.id === pkg.providerId);
-    const serverId = `vm-${Math.floor(200 + Math.random() * 799)}`;
     const newServer: ServerInstance | null = isAuto
       ? {
           id: serverId,
@@ -988,6 +1022,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+  const syncJoyServers = async (): Promise<number> => {
+    const res = await fetchJoyServers();
+    if (!res.ok || !res.servers) return 0;
+    const remote = res.servers;
+    setState((prev) => {
+      const existingIds = new Set(prev.servers.map((s) => s.id));
+      const newOnes: ServerInstance[] = remote
+        .filter((r) => !existingIds.has(String(r.id)))
+        .map((r) => ({
+          id: String(r.id),
+          orderId: `JOY-${r.id}`,
+          customerId: r.customer_ref || prev.customers[0]?.id || 'cust-1',
+          customerName: prev.customers.find((c) => c.id === r.customer_ref)?.name || 'Joy Partner Server',
+          providerId: 'prov-1',
+          providerName: 'Joy Services Partner API (AS152565)',
+          name: r.hostname || `Joy Node ${r.id}`,
+          hostname: r.hostname || `srv-${r.id}.maharajavps.in`,
+          ipAddress: r.ip || r.ipv4 || 'Provisioning...',
+          os: r.os || 'Ubuntu 24.04 LTS',
+          cpu: 'Joy Cloud vCPU',
+          ram: 'Dedicated RAM',
+          storage: 'NVMe SSD',
+          bandwidth: '5 TB / mo',
+          location: r.location || 'Mumbai, India',
+          username: (r.os || '').toLowerCase().includes('win') ? 'Administrator' : 'root',
+          activationDate: new Date().toISOString().slice(0, 10),
+          expiryDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+          status: r.status === 'stopped' ? 'Stopped' : 'Active',
+          cpuUsage: 18,
+          ramUsage: 32,
+          storageUsage: 14,
+          bandwidthUsage: 5,
+        }));
+      return {
+        ...prev,
+        servers: [...newOnes, ...prev.servers],
+      };
+    });
+    return remote.length;
+  };
+
   const markNotificationsRead = () => {
     setState((prev) => ({
       ...prev,
@@ -1042,6 +1117,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         upsertStaff,
         sendNotification,
         broadcastWhatsAppToAll,
+        syncJoyServers,
         markNotificationsRead,
         updateCms,
         resetDemoData,

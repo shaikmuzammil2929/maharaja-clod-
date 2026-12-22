@@ -69,9 +69,41 @@ export default async function handler(req: any, res: any) {
       return res.status(r.status).json(r.data);
     }
 
+    if (action === 'server_detail') {
+      const serverId = req.query?.serverId || req.body?.serverId;
+      if (!serverId) return res.status(400).json({ ok: false, error: 'Missing serverId' });
+      const r = await callJoyApi('GET', `/servers/${serverId}`);
+      return res.status(r.status).json(r.data);
+    }
+
+    if (action === 'job') {
+      const jobId = req.query?.jobId || req.body?.jobId;
+      if (!jobId) return res.status(400).json({ ok: false, error: 'Missing jobId' });
+      const r = await callJoyApi('GET', `/jobs/${jobId}`);
+      return res.status(r.status).json(r.data);
+    }
+
     if (action === 'create_server') {
       const payload = req.body?.payload || {};
-      const r = await callJoyApi('POST', '/servers', payload);
+      const customerRef = payload.customer_ref || 'mhrj_default_customer';
+
+      // Step 1: Ensure customer exists in Joy Partner API
+      await callJoyApi('POST', '/customers', {
+        customer_ref: customerRef,
+        name: payload.customer_name || 'MAHARAJA Customer',
+        email: payload.customer_email || 'customer@maharajavps.in',
+      });
+
+      // Step 2: Deploy server for that customer_ref
+      const serverBody = {
+        customer_ref: customerRef,
+        location: payload.location || 'mumbai',
+        plan: payload.plan || 'small',
+        os: payload.os || 'ubuntu-24',
+        cycle: payload.cycle || 'monthly',
+        hostname: payload.hostname || `srv-${Date.now()}`,
+      };
+      const r = await callJoyApi('POST', '/servers', serverBody);
       return res.status(r.status).json(r.data);
     }
 

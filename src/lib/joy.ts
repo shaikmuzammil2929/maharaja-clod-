@@ -33,18 +33,48 @@ export async function fetchJoyCatalog(): Promise<JoyCatalogResponse> {
 }
 
 export async function createJoyServer(payload: {
+  customer_ref: string;
+  customer_name: string;
+  customer_email: string;
   location: string;
   plan: string;
   os: string;
   cycle?: string;
   hostname: string;
-}): Promise<{ ok: boolean; server?: { id?: string; ip?: string; password?: string }; error?: string }> {
+}): Promise<{
+  ok: boolean;
+  job?: string;
+  server?: { id?: string | number; ip?: string; ipv4?: string; password?: string; status?: string };
+  error?: string;
+}> {
   try {
     const res = await fetch('/api/joy?action=create_server', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'create_server', payload }),
     });
+    return await res.json();
+  } catch {
+    return { ok: false, error: 'Unable to reach /api/joy' };
+  }
+}
+
+export async function fetchJoyServers(): Promise<{
+  ok: boolean;
+  servers?: {
+    id: string | number;
+    hostname?: string;
+    ip?: string;
+    ipv4?: string;
+    status?: string;
+    os?: string;
+    location?: string;
+    customer_ref?: string;
+  }[];
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/joy?action=servers');
     return await res.json();
   } catch {
     return { ok: false, error: 'Unable to reach /api/joy' };

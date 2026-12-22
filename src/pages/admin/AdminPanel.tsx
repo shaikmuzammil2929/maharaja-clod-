@@ -795,10 +795,23 @@ const AdminServicesPlansView: React.FC = () => {
 
 /* --- ADMIN SERVERS & PROVIDERS --- */
 const AdminServersProvidersView: React.FC = () => {
-  const { servers, serverAction } = useApp();
+  const { servers, serverAction, syncJoyServers } = useApp();
+  const [syncMsg, setSyncMsg] = useState('');
   return (
     <div className="card-royal-static rounded-2xl p-5 space-y-4">
-      <h2 className="text-xl font-bold text-white">Active Server Management ({servers.length})</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-white">Active Server Management ({servers.length})</h2>
+        <button
+          onClick={async () => {
+            const count = await syncJoyServers();
+            setSyncMsg(`Synced ${count} live server(s) from Joy Partner API.`);
+          }}
+          className="btn-gold rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Sync Live Joy Servers
+        </button>
+      </div>
+      {syncMsg && <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 p-2.5 text-xs text-emerald-200">{syncMsg}</div>}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs sm:text-sm">
           <thead className="border-b border-purple-500/30 text-amber-300">
