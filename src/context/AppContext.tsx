@@ -65,11 +65,20 @@ interface AppState {
 
 const STORAGE_KEY = 'maharaja_cloud_state_v1';
 
+const migrateProviders = (providers: ServerProvider[]): ServerProvider[] => {
+  const joyProvider = SEED_PROVIDERS[0];
+  if (!providers || providers.length === 0) return SEED_PROVIDERS;
+  return providers.map((pr) =>
+    pr.id === 'prov-1' && !pr.apiUrl.includes('joy.services') ? joyProvider : pr
+  );
+};
+
 const getInitialState = (): AppState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      return JSON.parse(raw) as AppState;
+      const parsed = JSON.parse(raw) as AppState;
+      return { ...parsed, providers: migrateProviders(parsed.providers) };
     }
   } catch {
     // ignore corrupted storage
@@ -176,9 +185,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .maybeSingle();
 
         if (!error && data?.data && active) {
+          const remote = data.data as Omit<AppState, 'auth'>;
           skipNextRemoteSync.current = true;
           setState((prev) => ({
-            ...(data.data as Omit<AppState, 'auth'>),
+            ...remote,
+            providers: migrateProviders(remote.providers),
             auth: prev.auth,
           }));
           setSupabaseSynced(true);
