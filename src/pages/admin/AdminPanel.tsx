@@ -522,7 +522,7 @@ const AdminOrdersView: React.FC<{ search: string }> = ({ search }) => {
   );
 };
 
-/* --- ADMIN SERVICES & PACKAGES (With Full Edit Option) --- */
+/* --- ADMIN SERVICES & PACKAGES (Category-Grouped, 7 Fields, Monthly Only, Enable/Disable) --- */
 const AdminServicesPlansView: React.FC = () => {
   const { services, packages, providers, upsertPackage, upsertService } = useApp();
   const [showAddPkg, setShowAddPkg] = useState(false);
@@ -531,11 +531,13 @@ const AdminServicesPlansView: React.FC = () => {
   const [pkgForm, setPkgForm] = useState({
     name: '',
     serviceId: services[0]?.id || 'srv-linux',
+    companyName: 'Joy Cloud',
+    ipSeries: '103.181.91.x',
     cpuCores: 4,
     ramGb: 8,
-    storageGb: 100,
-    monthlyPrice: 899,
+    storageGb: 48,
     providerCost: 500,
+    monthlyPrice: 899,
     providerId: providers[0]?.id || 'prov-1',
     provisioningMethod: 'Automatic' as 'Automatic' | 'Manual',
   });
@@ -546,7 +548,7 @@ const AdminServicesPlansView: React.FC = () => {
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold text-white">Hosting Services ({services.length})</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           {services.map((s) => (
             <div key={s.id} className="rounded-xl border border-purple-500/30 bg-purple-950/35 p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -564,7 +566,7 @@ const AdminServicesPlansView: React.FC = () => {
                   onClick={() => upsertService({ ...s, active: !s.active })}
                   className={`rounded-lg px-2.5 py-1 font-semibold ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}
                 >
-                  {s.active ? 'Active' : 'Inactive'}
+                  {s.active ? 'Enabled' : 'Disabled'}
                 </button>
               </div>
             </div>
@@ -572,9 +574,12 @@ const AdminServicesPlansView: React.FC = () => {
         </div>
       </div>
 
-      <div className="card-royal-static rounded-2xl p-5 space-y-4">
+      <div className="card-royal-static rounded-2xl p-5 space-y-5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white">Hosting Packages &amp; Pricing ({packages.length})</h2>
+          <div>
+            <h2 className="text-xl font-bold text-white">Hosting Packages &amp; Pricing ({packages.length})</h2>
+            <p className="text-xs text-gray-400">Monthly billing only. Enable/Disable any plan to show or hide it in the Customer Panel.</p>
+          </div>
           <button onClick={() => setShowAddPkg(!showAddPkg)} className="btn-gold rounded-xl px-4 py-2 text-xs">
             + Add Package
           </button>
@@ -585,88 +590,160 @@ const AdminServicesPlansView: React.FC = () => {
             onSubmit={(e) => {
               e.preventDefault();
               const srv = services.find((s) => s.id === pkgForm.serviceId);
+              const isWindows = pkgForm.serviceId === 'srv-windows';
               upsertPackage({
                 id: `pkg-${Date.now()}`,
                 serviceId: pkgForm.serviceId,
-                serviceName: srv?.name || 'VPS Hosting',
-                name: pkgForm.name,
-                description: 'Custom admin-created hosting package.',
+                serviceName: srv?.name || 'Linux',
+                name: pkgForm.name || `${srv?.name || 'Plan'} ${pkgForm.ipSeries}`,
+                companyName: pkgForm.companyName,
+                ipSeries: pkgForm.ipSeries,
+                description: `${pkgForm.companyName} (${pkgForm.ipSeries}) monthly plan.`,
                 providerId: pkgForm.providerId,
-                providerProductId: `API-${Date.now()}`,
+                providerProductId: pkgForm.cpuCores >= 4 ? 'medium' : 'small',
                 cpuCores: pkgForm.cpuCores,
                 ramGb: pkgForm.ramGb,
                 storageGb: pkgForm.storageGb,
                 storageType: 'NVMe SSD',
-                bandwidth: '4 TB',
+                bandwidth: '5 TB',
                 networkSpeed: '1 Gbps',
-                osOptions: ['Ubuntu 24.04 LTS', 'Windows Server 2022'],
-                locations: ['Mumbai, India', 'Singapore'],
+                osOptions: isWindows
+                  ? ['Windows Server 2022', 'Windows Server 2025', 'Windows Server 2019']
+                  : ['Ubuntu 24.04 LTS', 'Ubuntu 22.04 LTS'],
+                locations: ['Mumbai, India', 'Noida, India', 'United States'],
                 ipAllocation: '1 Dedicated IPv4',
                 providerCost: pkgForm.providerCost,
                 monthlyPrice: pkgForm.monthlyPrice,
-                quarterlyPrice: pkgForm.monthlyPrice * 3 - 200,
-                halfYearlyPrice: pkgForm.monthlyPrice * 6 - 500,
-                yearlyPrice: pkgForm.monthlyPrice * 10,
+                quarterlyPrice: pkgForm.monthlyPrice,
+                halfYearlyPrice: pkgForm.monthlyPrice,
+                yearlyPrice: pkgForm.monthlyPrice,
                 renewalPrice: pkgForm.monthlyPrice,
                 setupCharges: 0,
-                discountPercent: 10,
+                discountPercent: 0,
                 gstPercent: 18,
-                stock: 50,
+                stock: 100,
                 provisioningMethod: pkgForm.provisioningMethod,
                 active: true,
               });
               setShowAddPkg(false);
             }}
-            className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-amber-400/40 bg-purple-950/40 p-4 text-xs"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-amber-400/40 bg-purple-950/40 p-4 text-xs"
           >
-            <input required placeholder="Package Name" value={pkgForm.name} onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2" />
-            <select value={pkgForm.serviceId} onChange={(e) => setPkgForm({ ...pkgForm, serviceId: e.target.value })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2">
-              {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-            <input type="number" placeholder="vCPU" value={pkgForm.cpuCores} onChange={(e) => setPkgForm({ ...pkgForm, cpuCores: Number(e.target.value) })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2" />
-            <input type="number" placeholder="RAM GB" value={pkgForm.ramGb} onChange={(e) => setPkgForm({ ...pkgForm, ramGb: Number(e.target.value) })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2" />
-            <input type="number" placeholder="Storage GB" value={pkgForm.storageGb} onChange={(e) => setPkgForm({ ...pkgForm, storageGb: Number(e.target.value) })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2" />
-            <input type="number" placeholder="Sell Price ₹" value={pkgForm.monthlyPrice} onChange={(e) => setPkgForm({ ...pkgForm, monthlyPrice: Number(e.target.value) })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2" />
-            <input type="number" placeholder="Provider Cost ₹" value={pkgForm.providerCost} onChange={(e) => setPkgForm({ ...pkgForm, providerCost: Number(e.target.value) })} className="rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2" />
-            <button type="submit" className="btn-gold rounded-lg py-2">Create Package</button>
+            <div>
+              <label className="block text-gray-300 mb-1">Category</label>
+              <select value={pkgForm.serviceId} onChange={(e) => setPkgForm({ ...pkgForm, serviceId: e.target.value })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white">
+                {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">1. Company Name</label>
+              <input required placeholder="e.g. Joy Cloud" value={pkgForm.companyName} onChange={(e) => setPkgForm({ ...pkgForm, companyName: e.target.value })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">2. IP Series</label>
+              <input required placeholder="e.g. 103.181.91.x" value={pkgForm.ipSeries} onChange={(e) => setPkgForm({ ...pkgForm, ipSeries: e.target.value })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">Plan Name</label>
+              <input required placeholder="e.g. Royal Windows 8G" value={pkgForm.name} onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">3. vCPU Core</label>
+              <input required type="number" min={1} value={pkgForm.cpuCores} onChange={(e) => setPkgForm({ ...pkgForm, cpuCores: Number(e.target.value) })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">4. RAM (GB)</label>
+              <input required type="number" min={1} value={pkgForm.ramGb} onChange={(e) => setPkgForm({ ...pkgForm, ramGb: Number(e.target.value) })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">5. Storage (GB)</label>
+              <input required type="number" min={10} value={pkgForm.storageGb} onChange={(e) => setPkgForm({ ...pkgForm, storageGb: Number(e.target.value) })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">6. Provider Cost (₹)</label>
+              <input required type="number" min={1} value={pkgForm.providerCost} onChange={(e) => setPkgForm({ ...pkgForm, providerCost: Number(e.target.value) })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-gray-300 mb-1">7. Customer Price (₹/mo)</label>
+              <input required type="number" min={1} value={pkgForm.monthlyPrice} onChange={(e) => setPkgForm({ ...pkgForm, monthlyPrice: Number(e.target.value) })} className="w-full rounded-lg border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+            </div>
+            <div className="flex items-end">
+              <button type="submit" className="btn-gold w-full rounded-lg py-2.5">Create Monthly Package</button>
+            </div>
           </form>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="border-b border-purple-500/30 text-amber-300">
-              <tr>
-                <th className="py-2 pr-3">Package</th>
-                <th className="py-2 pr-3">Specs</th>
-                <th className="py-2 pr-3">Sell Price</th>
-                <th className="py-2 pr-3">Cost</th>
-                <th className="py-2 pr-3">Provisioning</th>
-                <th className="py-2">Edit</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-purple-500/20">
-              {packages.map((p) => (
-                <tr key={p.id}>
-                  <td className="py-2.5 pr-3">
-                    <div className="font-bold text-white">{p.name}</div>
-                    <div className="text-xs text-gray-400">{p.serviceName}</div>
-                  </td>
-                  <td className="py-2.5 pr-3 text-gray-300">{p.cpuCores}C / {p.ramGb}G / {p.storageGb}G</td>
-                  <td className="py-2.5 pr-3 font-bold text-amber-300">₹{p.monthlyPrice}/mo</td>
-                  <td className="py-2.5 pr-3 text-gray-300">₹{p.providerCost}</td>
-                  <td className="py-2.5 pr-3"><StatusBadge status={p.provisioningMethod} /></td>
-                  <td className="py-2.5">
-                    <button
-                      onClick={() => setEditingPkg(p)}
-                      className="rounded-lg border border-amber-400/50 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-400/15 inline-flex items-center gap-1"
-                    >
-                      <Edit3 className="h-3 w-3" /> Edit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* Category-Grouped Tables */}
+        <div className="space-y-6">
+          {services.map((srv) => {
+            const catPackages = packages.filter((p) => p.serviceId === srv.id);
+            return (
+              <div key={srv.id} className="rounded-xl border border-purple-500/25 bg-[#080412]/70 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-purple-500/25 pb-2">
+                  <h3 className="text-sm font-extrabold text-amber-300 uppercase tracking-wider">
+                    {srv.name} ({catPackages.length})
+                  </h3>
+                  <span className="text-[11px] text-gray-400">
+                    {srv.active ? 'Visible in User Panel' : 'Hidden from User Panel'}
+                  </span>
+                </div>
+
+                {catPackages.length === 0 ? (
+                  <p className="text-xs text-gray-400 py-2">No packages in {srv.name} yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm">
+                      <thead className="border-b border-purple-500/25 text-amber-300">
+                        <tr>
+                          <th className="py-2 pr-3">Package / Company</th>
+                          <th className="py-2 pr-3">IP Series</th>
+                          <th className="py-2 pr-3">Specs (vCPU/RAM/SSD)</th>
+                          <th className="py-2 pr-3">Customer Price</th>
+                          <th className="py-2 pr-3">Provider Cost</th>
+                          <th className="py-2 pr-3">User Panel</th>
+                          <th className="py-2">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-purple-500/20">
+                        {catPackages.map((p) => (
+                          <tr key={p.id} className={!p.active ? 'opacity-60' : ''}>
+                            <td className="py-2.5 pr-3">
+                              <div className="font-bold text-white">{p.name}</div>
+                              <div className="text-xs text-purple-300">{p.companyName || 'Joy Cloud'}</div>
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono text-xs text-amber-200">{p.ipSeries || '—'}</td>
+                            <td className="py-2.5 pr-3 text-gray-300">{p.cpuCores}C / {p.ramGb}G / {p.storageGb}G</td>
+                            <td className="py-2.5 pr-3 font-bold text-amber-300">₹{p.monthlyPrice}/mo</td>
+                            <td className="py-2.5 pr-3 text-gray-300">₹{p.providerCost}</td>
+                            <td className="py-2.5 pr-3">
+                              <button
+                                onClick={() => upsertPackage({ ...p, active: !p.active })}
+                                className={`rounded-lg px-2.5 py-1 text-xs font-semibold border transition ${
+                                  p.active
+                                    ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                                    : 'border-rose-400/40 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
+                                }`}
+                              >
+                                {p.active ? 'Enabled' : 'Disabled'}
+                              </button>
+                            </td>
+                            <td className="py-2.5">
+                              <button
+                                onClick={() => setEditingPkg(p)}
+                                className="rounded-lg border border-amber-400/50 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-400/15 inline-flex items-center gap-1"
+                              >
+                                <Edit3 className="h-3 w-3" /> Edit
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -729,53 +806,56 @@ const AdminServicesPlansView: React.FC = () => {
         </div>
       )}
 
-      {/* Edit Package Modal */}
+      {/* Edit Package Modal (7 Required Fields, Monthly Only, No Yearly) */}
       {editingPkg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              upsertPackage(editingPkg);
+              upsertPackage({
+                ...editingPkg,
+                quarterlyPrice: editingPkg.monthlyPrice,
+                halfYearlyPrice: editingPkg.monthlyPrice,
+                yearlyPrice: editingPkg.monthlyPrice,
+                renewalPrice: editingPkg.monthlyPrice,
+              });
               setEditingPkg(null);
             }}
             className="animate-pop-in card-royal-static w-full max-w-lg rounded-2xl p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto"
           >
-            <h3 className="text-lg font-bold text-white">Edit Hosting Plan: {editingPkg.name}</h3>
+            <h3 className="text-lg font-bold text-white">Edit Monthly Plan: {editingPkg.name}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-gray-300 mb-1">Plan Name</label>
                 <input required value={editingPkg.name} onChange={(e) => setEditingPkg({ ...editingPkg, name: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
               </div>
               <div>
-                <label className="block text-gray-300 mb-1">Provisioning Method</label>
-                <select value={editingPkg.provisioningMethod} onChange={(e) => setEditingPkg({ ...editingPkg, provisioningMethod: e.target.value as 'Automatic' | 'Manual' })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white">
-                  <option value="Automatic">Automatic</option>
-                  <option value="Manual">Manual</option>
-                </select>
+                <label className="block text-gray-300 mb-1">1. Company Name</label>
+                <input required value={editingPkg.companyName || ''} onChange={(e) => setEditingPkg({ ...editingPkg, companyName: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
               </div>
               <div>
-                <label className="block text-gray-300 mb-1">vCPU Cores</label>
+                <label className="block text-gray-300 mb-1">2. IP Series</label>
+                <input required value={editingPkg.ipSeries || ''} onChange={(e) => setEditingPkg({ ...editingPkg, ipSeries: e.target.value })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-gray-300 mb-1">3. vCPU Core</label>
                 <input type="number" value={editingPkg.cpuCores} onChange={(e) => setEditingPkg({ ...editingPkg, cpuCores: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
               </div>
               <div>
-                <label className="block text-gray-300 mb-1">RAM (GB)</label>
+                <label className="block text-gray-300 mb-1">4. RAM (GB)</label>
                 <input type="number" value={editingPkg.ramGb} onChange={(e) => setEditingPkg({ ...editingPkg, ramGb: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
               </div>
               <div>
-                <label className="block text-gray-300 mb-1">Storage (GB)</label>
+                <label className="block text-gray-300 mb-1">5. Storage (GB)</label>
                 <input type="number" value={editingPkg.storageGb} onChange={(e) => setEditingPkg({ ...editingPkg, storageGb: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
               </div>
               <div>
-                <label className="block text-gray-300 mb-1">Provider Cost (₹)</label>
+                <label className="block text-gray-300 mb-1">6. Provider Cost (₹)</label>
                 <input type="number" value={editingPkg.providerCost} onChange={(e) => setEditingPkg({ ...editingPkg, providerCost: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
               </div>
               <div>
-                <label className="block text-gray-300 mb-1">Monthly Price (₹)</label>
+                <label className="block text-gray-300 mb-1">7. Customer Price (₹/mo)</label>
                 <input type="number" value={editingPkg.monthlyPrice} onChange={(e) => setEditingPkg({ ...editingPkg, monthlyPrice: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
-              </div>
-              <div>
-                <label className="block text-gray-300 mb-1">Yearly Price (₹)</label>
-                <input type="number" value={editingPkg.yearlyPrice} onChange={(e) => setEditingPkg({ ...editingPkg, yearlyPrice: Number(e.target.value) })} className="w-full rounded-xl border border-purple-500/40 bg-[#080412] px-3 py-2 text-white" />
               </div>
             </div>
             <div>
@@ -784,7 +864,7 @@ const AdminServicesPlansView: React.FC = () => {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingPkg(null)} className="rounded-xl border border-purple-500/40 px-4 py-2">Cancel</button>
-              <button type="submit" className="btn-gold rounded-xl px-4 py-2">Save Plan</button>
+              <button type="submit" className="btn-gold rounded-xl px-4 py-2">Save Monthly Plan</button>
             </div>
           </form>
         </div>

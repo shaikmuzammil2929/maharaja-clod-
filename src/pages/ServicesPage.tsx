@@ -18,7 +18,7 @@ import { Reveal } from '../components/ScrollReveal';
 import { openRazorpayCheckout } from '../lib/razorpay';
 import { useApp } from '../context/AppContext';
 import { ServiceIcon } from '../components/ServiceIcon';
-import { BillingCycle, HostingPackage } from '../types';
+import { HostingPackage } from '../types';
 
 export const ServicesPage: React.FC = () => {
   const { services, packages, currentCustomer, cms, placeOrder } = useApp();
@@ -26,7 +26,6 @@ export const ServicesPage: React.FC = () => {
   const navigate = useNavigate();
 
   const activeCategory = searchParams.get('category') || 'all';
-  const [cycle, setCycle] = useState<BillingCycle>('monthly');
 
   // Order Placement Modal (8-step flow)
   const [selectedPkg, setSelectedPkg] = useState<HostingPackage | null>(null);
@@ -55,25 +54,20 @@ export const ServicesPage: React.FC = () => {
 
   const visibleServices = services.filter((s) => s.active && s.published).sort((a, b) => a.displayOrder - b.displayOrder);
 
-  const filteredPackages = useMemo(() => {
-    if (activeCategory === 'all') return packages.filter((p) => p.active);
-    const srv = services.find((s) => s.slug === activeCategory);
-    if (!srv) return packages.filter((p) => p.active);
-    return packages.filter((p) => p.active && p.serviceId === srv.id);
-  }, [activeCategory, packages, services]);
+  const activeServiceIds = useMemo(
+    () => new Set(visibleServices.map((s) => s.id)),
+    [visibleServices]
+  );
 
-  const getPrice = (pkg: HostingPackage) => {
-    switch (cycle) {
-      case 'quarterly':
-        return pkg.quarterlyPrice;
-      case 'half_yearly':
-        return pkg.halfYearlyPrice;
-      case 'yearly':
-        return pkg.yearlyPrice;
-      default:
-        return pkg.monthlyPrice;
-    }
-  };
+  const filteredPackages = useMemo(() => {
+    const activeOnly = packages.filter((p) => p.active && activeServiceIds.has(p.serviceId));
+    if (activeCategory === 'all') return activeOnly;
+    const srv = services.find((s) => s.slug === activeCategory);
+    if (!srv) return activeOnly;
+    return activeOnly.filter((p) => p.serviceId === srv.id);
+  }, [activeCategory, packages, services, activeServiceIds]);
+
+  const getPrice = (pkg: HostingPackage) => pkg.monthlyPrice;
 
   const openCheckout = (pkg: HostingPackage) => {
     if (!currentCustomer) {
@@ -112,14 +106,14 @@ export const ServicesPage: React.FC = () => {
     await openRazorpayCheckout({
       amountInInr: totalPayable,
       title: selectedPkg.name,
-      description: `${selectedPkg.serviceName} (${cycle.replace('_', ' ')})`,
+      description: `${selectedPkg.serviceName} (Monthly)`,
       customerName: currentCustomer.name,
       customerEmail: currentCustomer.email,
       customerMobile: currentCustomer.mobile,
       onSuccess: () => {
         const res = placeOrder({
           packageId: selectedPkg.id,
-          billingCycle: cycle,
+          billingCycle: 'monthly',
           os: orderOs,
           location: orderLoc,
           hostname: orderHost,
@@ -220,30 +214,11 @@ export const ServicesPage: React.FC = () => {
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
                 Hosting Plans &amp; <span className="text-royal-gold">Packages</span>
               </h2>
-              <p className="text-xs sm:text-sm text-gray-300">Compare specifications and launch your server in 8 easy steps.</p>
+              <p className="text-xs sm:text-sm text-gray-300">Monthly plans with instant provisioning and transparent pricing.</p>
             </div>
-
-            {/* Billing Cycle Switcher */}
-            <div className="inline-flex flex-wrap rounded-xl border border-purple-500/40 bg-[#0b0516] p-1 gap-1">
-              {(
-                [
-                  { key: 'monthly', label: 'Monthly' },
-                  { key: 'quarterly', label: 'Quarterly' },
-                  { key: 'half_yearly', label: 'Half-Yearly' },
-                  { key: 'yearly', label: 'Yearly' },
-                ] as { key: BillingCycle; label: string }[]
-              ).map((c) => (
-                <button
-                  key={c.key}
-                  onClick={() => setCycle(c.key)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    cycle === c.key ? 'btn-gold' : 'text-gray-300 hover:text-white'
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <span className="inline-flex items-center self-start rounded-full border border-amber-400/50 bg-amber-400/15 px-4 py-1.5 text-xs font-bold text-amber-300">
+              Monthly Billing Only
+            </span>
           </div>
 
           {/* Category Filter Pills (All Plans, Linux, Windows VPS, Premium IP, Proxy IP) */}
@@ -263,77 +238,101 @@ export const ServicesPage: React.FC = () => {
             ))}
           </div>
 
-          {/* Package Cards */}
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredPackages.map((pkg) => (
-              <div
-                key={pkg.id}
-                className={`card-royal rounded-2xl p-6 flex flex-col justify-between ${
-                  pkg.popular ? 'neon-frame' : ''
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-300">
-                        {pkg.serviceName}
-                      </span>
-                      <h3 className="text-xl font-bold text-white mt-0.5">{pkg.name}</h3>
+          {/* Category-Grouped Package Cards */}
+          <div className="space-y-10">
+            {visibleServices
+              .filter((srv) => activeCategory === 'all' || srv.slug === activeCategory)
+              .map((srv) => {
+                const catPkgs = filteredPackages.filter((p) => p.serviceId === srv.id);
+                if (catPkgs.length === 0) return null;
+                return (
+                  <div key={srv.id} className="space-y-4">
+                    <div className="flex items-center gap-3 border-b border-purple-500/30 pb-2">
+                      <ServiceIcon name={srv.iconName} className="h-6 w-6 text-amber-400" />
+                      <h3 className="text-xl font-extrabold text-white">
+                        {srv.name} <span className="text-xs font-semibold text-amber-300 ml-1">({catPkgs.length})</span>
+                      </h3>
                     </div>
-                    {pkg.popular && (
-                      <span className="rounded-full bg-amber-400/20 border border-amber-400/60 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 uppercase">
-                        Popular
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-300 mb-4">{pkg.description}</p>
 
-                  <div className="mb-5 flex items-baseline gap-1.5">
-                    <span className="text-3xl font-extrabold text-royal-gold">₹{getPrice(pkg)}</span>
-                    <span className="text-xs text-gray-400">/ {cycle.replace('_', ' ')}</span>
-                    {pkg.discountPercent > 0 && (
-                      <span className="ml-auto rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                        Save {pkg.discountPercent}%
-                      </span>
-                    )}
-                  </div>
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                      {catPkgs.map((pkg) => (
+                        <div
+                          key={pkg.id}
+                          className={`card-royal rounded-2xl p-6 flex flex-col justify-between ${
+                            pkg.popular ? 'neon-frame' : ''
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2 mb-3">
+                              <div>
+                                <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-300">
+                                  {pkg.companyName || srv.name}
+                                </span>
+                                <h4 className="text-xl font-bold text-white mt-0.5">{pkg.name}</h4>
+                                {pkg.ipSeries && (
+                                  <span className="inline-block mt-1 rounded-md bg-purple-950/80 border border-purple-400/30 px-2 py-0.5 text-[11px] font-mono text-amber-300">
+                                    IP Series: {pkg.ipSeries}
+                                  </span>
+                                )}
+                              </div>
+                              {pkg.popular && (
+                                <span className="rounded-full bg-amber-400/20 border border-amber-400/60 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 uppercase">
+                                  Popular
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-300 mb-4">{pkg.description}</p>
 
-                  <div className="space-y-2 text-xs text-gray-200 border-t border-purple-500/25 pt-4 mb-6">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-gray-400"><Cpu className="h-3.5 w-3.5 text-amber-400" /> CPU</span>
-                      <span className="font-semibold">{pkg.cpuCores} vCPU Cores</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-gray-400"><Server className="h-3.5 w-3.5 text-amber-400" /> RAM</span>
-                      <span className="font-semibold">{pkg.ramGb} GB Dedicated</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-gray-400"><HardDrive className="h-3.5 w-3.5 text-amber-400" /> Storage</span>
-                      <span className="font-semibold">{pkg.storageGb} GB {pkg.storageType}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-gray-400"><Network className="h-3.5 w-3.5 text-amber-400" /> Bandwidth</span>
-                      <span className="font-semibold">{pkg.bandwidth} @ {pkg.networkSpeed}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-gray-400"><Globe className="h-3.5 w-3.5 text-amber-400" /> IP Allocation</span>
-                      <span className="font-semibold">{pkg.ipAllocation}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-gray-400"><MapPin className="h-3.5 w-3.5 text-amber-400" /> Provisioning</span>
-                      <span className="font-semibold text-emerald-300">{pkg.provisioningMethod}</span>
+                            <div className="mb-5 flex items-baseline gap-1.5">
+                              <span className="text-3xl font-extrabold text-royal-gold">₹{getPrice(pkg)}</span>
+                              <span className="text-xs text-gray-400">/ month</span>
+                              {pkg.discountPercent > 0 && (
+                                <span className="ml-auto rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                  Save {pkg.discountPercent}%
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="space-y-2 text-xs text-gray-200 border-t border-purple-500/25 pt-4 mb-6">
+                              <div className="flex items-center justify-between">
+                                <span className="flex items-center gap-2 text-gray-400"><Cpu className="h-3.5 w-3.5 text-amber-400" /> vCPU Core</span>
+                                <span className="font-semibold">{pkg.cpuCores} vCPU Cores</span>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span className="flex items-center gap-2 text-gray-400"><Server className="h-3.5 w-3.5 text-amber-400" /> RAM</span>
+                                <span className="font-semibold">{pkg.ramGb} GB Dedicated</span>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span className="flex items-center gap-2 text-gray-400"><HardDrive className="h-3.5 w-3.5 text-amber-400" /> Storage</span>
+                                <span className="font-semibold">{pkg.storageGb} GB {pkg.storageType}</span>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span className="flex items-center gap-2 text-gray-400"><Network className="h-3.5 w-3.5 text-amber-400" /> Bandwidth</span>
+                                <span className="font-semibold">{pkg.bandwidth} @ {pkg.networkSpeed}</span>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span className="flex items-center gap-2 text-gray-400"><Globe className="h-3.5 w-3.5 text-amber-400" /> IP Allocation</span>
+                                <span className="font-semibold">{pkg.ipAllocation}</span>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span className="flex items-center gap-2 text-gray-400"><MapPin className="h-3.5 w-3.5 text-amber-400" /> Provisioning</span>
+                                <span className="font-semibold text-emerald-300">{pkg.provisioningMethod}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={() => openCheckout(pkg)}
+                            className="btn-gold w-full rounded-xl py-3 text-sm inline-flex items-center justify-center gap-2"
+                          >
+                            Buy Now <ArrowRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                </div>
-
-                <button
-                  onClick={() => openCheckout(pkg)}
-                  className="btn-gold w-full rounded-xl py-3 text-sm inline-flex items-center justify-center gap-2"
-                >
-                  Buy Now <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+                );
+              })}
           </div>
         </div>
       </div>
@@ -470,7 +469,7 @@ export const ServicesPage: React.FC = () => {
 
                 <div className="rounded-xl border border-purple-500/30 bg-purple-950/40 p-4 space-y-1.5 text-sm">
                   <div className="flex justify-between text-gray-300">
-                    <span>Package ({cycle.replace('_', ' ')})</span>
+                    <span>Package (Monthly)</span>
                     <span>₹{getPrice(selectedPkg)}</span>
                   </div>
                   {selectedAddons.length > 0 && (

@@ -64,6 +64,8 @@ export interface HostingPackage {
   serviceId: string;
   serviceName: string;
   name: string;
+  companyName?: string;
+  ipSeries?: string;
   description: string;
   providerId: string;
   providerProductId: string;

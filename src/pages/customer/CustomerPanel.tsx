@@ -506,7 +506,8 @@ const CustomerServicesView: React.FC = () => {
     { slug: 'premium-ip', label: 'Premium IPs' },
     { slug: 'proxy-ip', label: 'Proxy IPs' },
   ];
-  const visible = cat === 'all' ? services : services.filter((s) => s.slug === cat);
+  const activeServices = services.filter((s) => s.active);
+  const visible = cat === 'all' ? activeServices : activeServices.filter((s) => s.slug === cat);
 
   return (
     <div className="space-y-4">
