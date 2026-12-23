@@ -502,9 +502,9 @@ const CustomerServicesView: React.FC = () => {
   const categories = [
     { slug: 'all', label: 'All Plans' },
     { slug: 'linux', label: 'Linux' },
-    { slug: 'windows-vps', label: 'Windows VPS' },
-    { slug: 'premium-ip', label: 'Premium IP' },
-    { slug: 'proxy-ip', label: 'Proxy IP' },
+    { slug: 'windows-vps', label: 'Windows VPS Hosting' },
+    { slug: 'premium-ip', label: 'Premium IPs' },
+    { slug: 'proxy-ip', label: 'Proxy IPs' },
   ];
   const visible = cat === 'all' ? services : services.filter((s) => s.slug === cat);
 

@@ -42,9 +42,9 @@ export const ServicesPage: React.FC = () => {
   const BUY_PLAN_CATEGORIES = [
     { slug: 'all', label: 'All Plans' },
     { slug: 'linux', label: 'Linux' },
-    { slug: 'windows-vps', label: 'Windows VPS' },
-    { slug: 'premium-ip', label: 'Premium IP' },
-    { slug: 'proxy-ip', label: 'Proxy IP' },
+    { slug: 'windows-vps', label: 'Windows VPS Hosting' },
+    { slug: 'premium-ip', label: 'Premium IPs' },
+    { slug: 'proxy-ip', label: 'Proxy IPs' },
   ];
 
   const ADDON_OPTIONS = [

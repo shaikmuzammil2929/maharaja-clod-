@@ -65,20 +65,43 @@ interface AppState {
 
 const STORAGE_KEY = 'maharaja_cloud_state_v1';
 
-const migrateProviders = (providers: ServerProvider[]): ServerProvider[] => {
-  const joyProvider = SEED_PROVIDERS[0];
-  if (!providers || providers.length === 0) return SEED_PROVIDERS;
-  return providers.map((pr) =>
-    pr.id === 'prov-1' && !pr.apiUrl.includes('joy.services') ? joyProvider : pr
-  );
+const DEMO_CUSTOMER_IDS = new Set(['cust-1', 'cust-2', 'cust-3']);
+const DEMO_ORDER_IDS = new Set(['ORD1025', 'ORD1024', 'ORD1023', 'ORD7568', 'ORD7567']);
+const DEMO_SERVER_IDS = new Set(['vm-101', 'vm-102']);
+const DEMO_SUB_IDS = new Set(['sub-1', 'sub-2']);
+const DEMO_INVOICE_IDS = new Set(['inv-1', 'inv-2']);
+const DEMO_TICKET_IDS = new Set(['TKT-409']);
+const ALLOWED_SERVICE_IDS = new Set(['srv-linux', 'srv-windows', 'srv-premium-ip', 'srv-proxy-ip']);
+
+const cleanState = (s: AppState): AppState => {
+  const pkgMap = new Map(SEED_PACKAGES.map((p) => [p.id, p]));
+  const mergedPackages = (s.packages || [])
+    .filter((p) => ALLOWED_SERVICE_IDS.has(p.serviceId))
+    .map((p) => ({ ...p, providerId: 'prov-1' }));
+  for (const sp of SEED_PACKAGES) {
+    if (!mergedPackages.some((p) => p.id === sp.id)) mergedPackages.push(sp);
+  }
+  return {
+    ...s,
+    providers: [SEED_PROVIDERS[0]],
+    services: SEED_SERVICES,
+    packages: mergedPackages.length ? mergedPackages : Array.from(pkgMap.values()),
+    customers: (s.customers || []).filter((c) => !DEMO_CUSTOMER_IDS.has(c.id)),
+    orders: (s.orders || []).filter((o) => !DEMO_ORDER_IDS.has(o.id)),
+    servers: (s.servers || []).filter((srv) => !DEMO_SERVER_IDS.has(srv.id)),
+    subscriptions: (s.subscriptions || []).filter((sub) => !DEMO_SUB_IDS.has(sub.id)),
+    invoices: (s.invoices || []).filter((inv) => !DEMO_INVOICE_IDS.has(inv.id)),
+    tickets: (s.tickets || []).filter((t) => !DEMO_TICKET_IDS.has(t.id)),
+    staff: (s.staff || []).filter((st) => st.id === 'staff-1' || !st.id.startsWith('staff-')),
+    adminLogs: (s.adminLogs || []).filter((l) => !['log-1', 'log-2', 'log-3', 'log-4'].includes(l.id)),
+  };
 };
 
 const getInitialState = (): AppState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as AppState;
-      return { ...parsed, providers: migrateProviders(parsed.providers) };
+      return cleanState(JSON.parse(raw) as AppState);
     }
   } catch {
     // ignore corrupted storage
@@ -99,12 +122,7 @@ const getInitialState = (): AppState => {
     coupons: SEED_COUPONS,
     notifications: SEED_NOTIFICATIONS,
     cms: SEED_CMS,
-    adminLogs: [
-      { id: 'log-1', actor: 'Admin Maharaja', action: 'New order #ORD7568 placed by Ananya Sharma', time: '2 mins ago' },
-      { id: 'log-2', actor: 'System', action: 'New customer registered — vikram@patelcloud.co', time: '10 mins ago' },
-      { id: 'log-3', actor: 'WHMCS Auto-API', action: 'Server provisioned — Linux VPS (ORD1025)', time: '18 mins ago' },
-      { id: 'log-4', actor: 'Razorpay', action: 'Payment received — ₹825 (ORD1024)', time: '20 mins ago' },
-    ],
+    adminLogs: [],
   };
 };
 
@@ -187,11 +205,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!error && data?.data && active) {
           const remote = data.data as Omit<AppState, 'auth'>;
           skipNextRemoteSync.current = true;
-          setState((prev) => ({
-            ...remote,
-            providers: migrateProviders(remote.providers),
-            auth: prev.auth,
-          }));
+          setState((prev) => cleanState({ ...remote, auth: prev.auth }));
           setSupabaseSynced(true);
         } else if (!error && !data && active) {
           // Seed initial data into Supabase if empty
